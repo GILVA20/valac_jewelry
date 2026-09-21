@@ -32,66 +32,37 @@
       </div>
     {% endif %}
     <div class="flex flex-col lg:flex-row gap-12 lg:gap-20 xl:gap-24">
-      <!-- Slider de Imágenes del Producto -->
-      <div class="md:w-1/2 flex flex-col lg:flex-row gap-4">
-        <!-- GALERÍA DE IMÁGENES: miniaturas + principal -->
-        <div class="hidden lg:flex flex-col gap-2">
-          {% for img in product.images %}
-            <button
-              class="thumbnail w-16 h-16 rounded-lg overflow-hidden border-2 border-transparent focus:outline-none focus:border-[#d5a300] transition-colors"
-              data-index="{{ loop.index0 }}"
-              aria-label="Ver imagen {{ loop.index }}"
-            >
-              <img
-                src="{{ img.imagen }}"
-                alt="{{ product.nombre }} (vista {{ loop.index }})"
-                class="object-cover w-full h-full"
-                loading="lazy"
-              >
-            </button>
-          {% endfor %}
-        </div>
-
-        <div class="relative w-full aspect-[4/5] bg-gray-100 rounded-lg overflow-hidden group">
-          <!-- Flechas -->
-          <button
-            class="prev absolute left-2 top-1/2 transform -translate-y-1/2 bg-white/70 p-2 rounded-full shadow focus:outline-none"
-            aria-label="Imagen anterior"
-          >&larr;</button>
-          <button
-            class="next absolute right-2 top-1/2 transform -translate-y-1/2 bg-white/70 p-2 rounded-full shadow focus:outline-none"
-            aria-label="Siguiente imagen"
-          >&rarr;</button>
-
-          <!-- Imagen principal -->
-          {% for img in product.images %}
-            <img
-              src="{{ img.imagen }}"
-              alt="{{ product.nombre }} (vista {{ loop.index }})"
-              class="main-img absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ease-in-out
-                     {% if not loop.first %} opacity-0 {% endif %}"
-              data-index="{{ loop.index0 }}"
-              loading="lazy"
-              srcset="{{ img.imagen }} 400w, {{ img.imagen }} 800w"
-              sizes="(max-width: 640px) 100vw, 50vw"
-            >
-          {% endfor %}
-        </div>
-        <!-- miniaturas mobile: fila horizontal swipeable -->
-        <div class="lg:hidden flex overflow-x-auto space-x-2 mb-4 py-2">
-          {% for img in product.images %}
-            <button
-              class="thumbnail w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden border-2 border-transparent focus:outline-none focus:border-[#d5a300]"
-              data-index="{{ loop.index0 }}"
-              aria-label="Ver imagen {{ loop.index }}"
-            >
+      <!-- Galería con Zoom Amazon-style -->
+      <div class="md:w-1/2">
+        <div class="pz-wrap">
+          <!-- Miniaturas verticales (desktop) / horizontales (mobile) -->
+          <div class="pz-thumbs" id="pz-thumbs">
+            {% for img in product.images %}
               <img src="{{ img.imagen }}"
-                   alt="{{ product.nombre }} (miniatura {{ loop.index }})"
-                   class="object-cover w-full h-full"
+                   alt="{{ product.nombre }} vista {{ loop.index }}"
+                   class="{% if loop.first %}active{% endif %}"
+                   data-src="{{ img.imagen }}"
                    loading="lazy">
-            </button>
-          {% endfor %}
-        </div>       
+            {% endfor %}
+          </div>
+
+          <!-- Imagen principal + lente + panel zoom -->
+          <div class="pz-main-wrap">
+            <div class="pz-container" id="pz-container">
+              <div class="pz-lens" id="pz-lens"></div>
+              <img id="pz-main-img"
+                   src="{% if product.images %}{{ product.images[0].imagen }}{% else %}{{ product.imagen }}{% endif %}"
+                   alt="{{ product.nombre }}">
+              <div class="pz-result" id="pz-result"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overlay fullscreen (mobile tap) -->
+        <div class="pz-overlay" id="pz-overlay">
+          <button class="pz-overlay-close" id="pz-overlay-close">&times;</button>
+          <img id="pz-overlay-img" src="" alt="{{ product.nombre }}">
+        </div>
       </div>
 
       <!-- Información del Producto -->
@@ -112,48 +83,77 @@
         {% endif %}
 
         <p class="text-sm text-gray-600 mb-4 leading-snug font-medium">
-          Tipo de Oro: {{ product.tipo_oro }}<br>
-          Género: {{ product.genero }}<br>
-          Categoría: {{ product.tipo_producto }}
+          Tipo de Oro: {{ product.tipo_oro }}
+          {% if product.genero and product.tipo_producto != 'Anillos de Compromiso' %}<br>Género: {{ product.genero }}{% endif %}
+          {% if product.tipo_producto != 'Anillos de Compromiso' %}<br>Categoría: {{ product.tipo_producto }}{% endif %}
           {% if product.peso %}<br>Peso: {{ product.peso }} g{% endif %}
         </p>
 
         {% if product.specs_piedra %}
         {% set sp = product.specs_piedra %}
-        <div class="mb-6 bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-5 shadow-sm">
-          <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+        <div class="mb-6 bg-gradient-to-br from-amber-50/60 to-white border border-amber-200/60 rounded-xl p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2 pb-2 border-b border-amber-200/40">
             <i class="fa-regular fa-gem text-amber-500"></i> Especificaciones de la Piedra
           </h3>
-          <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+          <div class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
             {% if sp.tipo_piedra %}
-            <div><span class="text-gray-500">Piedra:</span> <span class="font-medium text-gray-800">{{ sp.tipo_piedra }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Piedra</span>
+              <span class="font-semibold text-gray-800">{{ sp.tipo_piedra }}</span>
+            </div>
             {% endif %}
             {% if sp.forma %}
-            <div><span class="text-gray-500">Forma:</span> <span class="font-medium text-gray-800">{{ sp.forma }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Forma</span>
+              <span class="font-semibold text-gray-800">{{ sp.forma }}</span>
+            </div>
             {% endif %}
             {% if sp.quilates %}
-            <div><span class="text-gray-500">Quilates:</span> <span class="font-medium text-gray-800">{{ sp.quilates }} ct</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Quilates</span>
+              <span class="font-semibold text-gray-800">{{ sp.quilates }} ct</span>
+            </div>
             {% endif %}
             {% if sp.color %}
-            <div><span class="text-gray-500">Color:</span> <span class="font-medium text-gray-800">{{ sp.color }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Color</span>
+              <span class="font-semibold text-gray-800">{{ sp.color }}</span>
+            </div>
             {% endif %}
             {% if sp.claridad %}
-            <div><span class="text-gray-500">Claridad:</span> <span class="font-medium text-gray-800">{{ sp.claridad }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Claridad</span>
+              <span class="font-semibold text-gray-800">{{ sp.claridad }}</span>
+            </div>
             {% endif %}
             {% if sp.corte %}
-            <div><span class="text-gray-500">Corte:</span> <span class="font-medium text-gray-800">{{ sp.corte }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Corte</span>
+              <span class="font-semibold text-gray-800">{{ sp.corte }}</span>
+            </div>
             {% endif %}
             {% if sp.certificado %}
-            <div><span class="text-gray-500">Certificado:</span> <span class="font-medium text-gray-800">{{ sp.certificado }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Certificado</span>
+              <span class="font-semibold text-gray-800">{{ sp.certificado }}</span>
+            </div>
             {% endif %}
             {% if sp.tipo_engaste %}
-            <div><span class="text-gray-500">Engaste:</span> <span class="font-medium text-gray-800">{{ sp.tipo_engaste }}</span></div>
+            <div class="flex flex-col">
+              <span class="text-[11px] uppercase tracking-wider text-gray-400 mb-0.5">Engaste</span>
+              <span class="font-semibold text-gray-800">{{ sp.tipo_engaste }}</span>
+            </div>
             {% endif %}
           </div>
+          {% if sp.certificado and sp.certificado != 'Ninguno' %}
+          <p class="text-xs text-amber-700/70 mt-3 pt-2 border-t border-amber-200/40">
+            <i class="fa-solid fa-shield-check mr-1"></i> Certificado {{ sp.certificado }} incluido
+          </p>
+          {% endif %}
         </div>
         {% endif %}
 
-        <p class="mb-6 text-gray-800">{{ product.descripcion }}</p>
+        <p class="mb-6 text-gray-700 leading-relaxed">{{ product.descripcion }}</p>
         <div class="flex flex-wrap gap-4">
           {% if product.stock_total == 0 %}
               <button disabled class="bg-gray-400 text-white px-4 py-2 rounded opacity-50 cursor-not-allowed">Agotado</button>
@@ -279,51 +279,80 @@
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='js/reviews.js') }}"></script>
 <script>
-  // Inicializar Slick Slider para el slider de producto
-  $(document).ready(function(){
-    const thumbs = document.querySelectorAll('.thumbnail');
-    const mains  = document.querySelectorAll('.main-img');
-    let current = 0;
+  // ===== Amazon-style Zoom =====
+  (function() {
+    const container = document.getElementById('pz-container');
+    const lens      = document.getElementById('pz-lens');
+    const result    = document.getElementById('pz-result');
+    const mainImg   = document.getElementById('pz-main-img');
+    const overlay   = document.getElementById('pz-overlay');
+    const overlayImg= document.getElementById('pz-overlay-img');
+    const thumbs    = document.querySelectorAll('#pz-thumbs img');
+    const ZOOM = 2.8;
 
-    function showImage(idx) {
-      mains.forEach(img => img.classList.add('opacity-0'));
-      mains[idx].classList.remove('opacity-0');
-      thumbs.forEach(btn => btn.classList.remove('border-[#d5a300]'));
-      thumbs[idx].classList.add('border-[#d5a300]');
-      current = idx;
+    function initZoom() {
+      result.style.backgroundImage  = 'url(' + mainImg.src + ')';
+      result.style.backgroundSize   = (mainImg.offsetWidth * ZOOM) + 'px ' + (mainImg.offsetHeight * ZOOM) + 'px';
     }
+    mainImg.addEventListener('load', initZoom);
+    if (mainImg.complete) initZoom();
 
-    // Click en miniatura
-    thumbs.forEach(btn => {
-      btn.addEventListener('click', () => showImage(+btn.dataset.index));
+    container.addEventListener('mousemove', function(e) {
+      if (window.innerWidth < 1024) return;
+      const rect = container.getBoundingClientRect();
+      let x = e.clientX - rect.left  - lens.offsetWidth  / 2;
+      let y = e.clientY - rect.top   - lens.offsetHeight / 2;
+      x = Math.max(0, Math.min(x, mainImg.offsetWidth  - lens.offsetWidth));
+      y = Math.max(0, Math.min(y, mainImg.offsetHeight - lens.offsetHeight));
+      lens.style.left = x + 'px';
+      lens.style.top  = y + 'px';
+      result.style.backgroundPosition = '-' + (x * ZOOM) + 'px -' + (y * ZOOM) + 'px';
     });
 
-    // Flechas prev/next
-    document.querySelector('.prev').addEventListener('click', () => {
-      showImage((current - 1 + mains.length) % mains.length);
+    // Mobile: tap abre fullscreen
+    container.addEventListener('click', function() {
+      if (window.innerWidth >= 1024) return;
+      overlayImg.src = mainImg.src;
+      overlay.classList.add('active');
+      document.body.style.overflow = 'hidden';
     });
-    document.querySelector('.next').addEventListener('click', () => {
-      showImage((current + 1) % mains.length);
+    document.getElementById('pz-overlay-close').addEventListener('click', function() {
+      overlay.classList.remove('active');
+      document.body.style.overflow = '';
+    });
+
+    // Miniaturas
+    thumbs.forEach(function(thumb) {
+      thumb.addEventListener('click', function() {
+        mainImg.src = this.dataset.src;
+        thumbs.forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        initZoom();
+      });
+    });
+
+    // Swipe en mobile
+    let startX = 0;
+    const thumbArr = Array.from(thumbs);
+    container.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, {passive:true});
+    container.addEventListener('touchend', e => {
+      const diff = e.changedTouches[0].clientX - startX;
+      if (Math.abs(diff) < 40) return;
+      const cur = thumbArr.findIndex(t => t.dataset.src === mainImg.src);
+      const next = diff < 0 ? Math.min(cur+1, thumbArr.length-1) : Math.max(cur-1, 0);
+      if (next !== cur) thumbArr[next].click();
     });
 
     // Teclado
     document.addEventListener('keydown', e => {
-      if (e.key === 'ArrowLeft')  showImage((current - 1 + mains.length) % mains.length);
-      if (e.key === 'ArrowRight') showImage((current + 1) % mains.length);
+      const cur = thumbArr.findIndex(t => t.dataset.src === mainImg.src);
+      if (e.key === 'ArrowLeft'  && cur > 0)                  thumbArr[cur-1].click();
+      if (e.key === 'ArrowRight' && cur < thumbArr.length-1)  thumbArr[cur+1].click();
     });
+  })();
 
-    // Swipe (touch) móvil
-    // Swipe (touch) móvil
-    let startX = 0;
-    const container = document.querySelector('.relative.w-full');
-    container.addEventListener('touchstart', e => { startX = e.touches[0].clientX; });
-    container.addEventListener('touchend',   e => {
-      let diff = e.changedTouches[0].clientX - startX;
-      if (diff > 50)   showImage((current - 1 + mains.length) % mains.length);
-      if (diff < -50)  showImage((current + 1) % mains.length);
-    });
-
-    // Inicializar AOS (ahora dentro del mismo ready)
+  $(document).ready(function(){
+    // Inicializar AOS
     AOS.init();
   });
 </script>

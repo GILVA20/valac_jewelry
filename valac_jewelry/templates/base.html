@@ -30,6 +30,42 @@
   <!-- AOS CSS para animaciones -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.css">
 
+  <!-- Zoom de producto (Amazon-style) -->
+  <style>
+    .pz-wrap { display:flex; gap:12px; }
+    .pz-thumbs { display:flex; flex-direction:column; gap:8px; width:64px; flex-shrink:0; }
+    .pz-thumbs img { width:64px; height:64px; object-fit:cover; border-radius:6px; cursor:pointer;
+      border:2px solid transparent; transition:border-color .15s; }
+    .pz-thumbs img.active { border-color:#d5a300; }
+    .pz-main-wrap { position:relative; flex:1; }
+    .pz-container { position:relative; overflow:hidden; cursor:crosshair; border-radius:10px; background:#f3f4f6; }
+    .pz-container img { width:100%; display:block; border-radius:10px; }
+    .pz-lens { position:absolute; width:130px; height:130px; border:2px solid #d5a300;
+      background:rgba(213,163,0,.12); pointer-events:none; display:none; z-index:10; border-radius:4px; }
+    .pz-result { display:none; position:absolute; top:0; left:calc(100% + 12px);
+      width:420px; height:420px; border:1px solid #e5e7eb; background-repeat:no-repeat;
+      background-color:#fff; z-index:20; box-shadow:0 8px 30px rgba(0,0,0,.15); border-radius:10px; }
+    .pz-container:hover .pz-lens,
+    .pz-container:hover .pz-result { display:block; }
+    /* Mobile: sin lente ni panel */
+    @media (max-width:1023px) {
+      .pz-lens { display:none !important; }
+      .pz-result { display:none !important; }
+      .pz-container { cursor:zoom-in; }
+      .pz-thumbs { flex-direction:row; width:auto; }
+      .pz-thumbs img { width:56px; height:56px; }
+      .pz-wrap { flex-direction:column; }
+    }
+    /* Overlay fullscreen mobile */
+    .pz-overlay { display:none; position:fixed; inset:0; z-index:9999;
+      background:rgba(0,0,0,.94); justify-content:center; align-items:center; }
+    .pz-overlay.active { display:flex; }
+    .pz-overlay img { max-width:96vw; max-height:96vh; object-fit:contain; touch-action:pinch-zoom; border-radius:8px; }
+    .pz-overlay-close { position:absolute; top:14px; right:14px; color:#fff; font-size:28px;
+      cursor:pointer; z-index:10000; background:rgba(0,0,0,.5); border-radius:50%;
+      width:42px; height:42px; display:flex; align-items:center; justify-content:center; border:none; }
+  </style>
+
   <!-- Estilos globales de tipografía y colores -->
   <style>
     body {

@@ -10,7 +10,7 @@ GET /admin/cobranza/<subpath>   → mismo shell (el ruteo lo resuelve el cliente
 import os
 import logging
 
-from flask import Blueprint, current_app, send_file
+from flask import Blueprint, current_app, send_file, send_from_directory
 from flask_login import login_required
 
 logger = logging.getLogger(__name__)
@@ -21,14 +21,24 @@ cobranza_bp = Blueprint("cobranza", __name__, url_prefix="/admin/cobranza")
 _SHELL_CANDIDATES = ("_shell.html", "index.html")
 
 
+def _build_dir() -> str:
+    return os.path.join(current_app.static_folder, "cobranza")
+
+
 def _shell_path() -> str | None:
     """Devuelve la ruta al shell del SPA, o None si aún no se ha compilado."""
-    base = os.path.join(current_app.static_folder, "cobranza")
+    base = _build_dir()
     for name in _SHELL_CANDIDATES:
         candidate = os.path.join(base, name)
         if os.path.isfile(candidate):
             return candidate
     return None
+
+
+@cobranza_bp.route("/assets/<path:filename>")
+def assets(filename: str):
+    """Assets del build; el SPA los pide bajo su propio basepath, no bajo /static."""
+    return send_from_directory(os.path.join(_build_dir(), "assets"), filename)
 
 
 @cobranza_bp.route("/", defaults={"subpath": ""})

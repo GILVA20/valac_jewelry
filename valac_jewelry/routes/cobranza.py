@@ -22,7 +22,8 @@ _SHELL_CANDIDATES = ("_shell.html", "index.html")
 
 
 def _build_dir() -> str:
-    return os.path.join(current_app.static_folder, "cobranza")
+    # Fuera de static/ a propósito: ahí Flask lo serviría sin pasar por @login_required.
+    return os.path.join(os.path.dirname(current_app.static_folder), "spa", "cobranza")
 
 
 def _shell_path() -> str | None:
@@ -36,8 +37,12 @@ def _shell_path() -> str | None:
 
 
 @cobranza_bp.route("/assets/<path:filename>")
+@login_required
 def assets(filename: str):
-    """Assets del build; el SPA los pide bajo su propio basepath, no bajo /static."""
+    """Assets del build; el SPA los pide bajo su propio basepath, no bajo /static.
+
+    Va tras login porque el bundle expone el esquema de las tablas cob_*.
+    """
     return send_from_directory(os.path.join(_build_dir(), "assets"), filename)
 
 

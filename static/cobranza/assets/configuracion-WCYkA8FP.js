@@ -1,0 +1,1 @@
+import{r as e,t,x as n}from"./shell-CypiP4z0.js";var r=n(),i=()=>(0,r.jsx)(t,{eyebrow:`Ajustes`,title:`Configuración`,children:(0,r.jsx)(e,{error:Error(`No encontramos esta página.`)})});export{i as notFoundComponent};

@@ -1,0 +1,83 @@
+{# Recibo de abono enviado por /api/cobranza/recibo #}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recibo de pago</title>
+</head>
+<body style="margin:0;padding:24px;background:#f4f2ed;font-family:Helvetica,Arial,sans-serif;color:#111111;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;">
+    <tr>
+      <td style="background:#0F0F0F;color:#FAF6EE;padding:20px;text-align:center;">
+        <div style="font-size:20px;letter-spacing:1px;">{{ ticket.negocio_nombre or 'VALAC Joyas' }}</div>
+        {% if ticket.negocio_rfc %}<div style="font-size:11px;opacity:.8;">RFC {{ ticket.negocio_rfc }}</div>{% endif %}
+        {% if ticket.negocio_domicilio %}<div style="font-size:11px;opacity:.8;">{{ ticket.negocio_domicilio }}</div>{% endif %}
+        {% if ticket.negocio_telefono %}<div style="font-size:11px;opacity:.8;">{{ ticket.negocio_telefono }}</div>{% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="font-size:16px;letter-spacing:2px;">RECIBO DE PAGO</div>
+          <div style="font-size:14px;font-weight:bold;">{{ ticket.folio }}</div>
+          <div style="font-size:12px;color:#666666;">{{ ticket.fecha }}</div>
+        </div>
+
+        <div style="border-top:1px dashed #d4d4d4;padding-top:12px;font-size:13px;">
+          <div style="font-size:10px;text-transform:uppercase;color:#888888;">Cliente</div>
+          <div style="font-weight:bold;">{{ ticket.cliente_nombre }}</div>
+        </div>
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border-top:1px dashed #d4d4d4;font-size:13px;">
+          <tr>
+            <td style="padding:10px 0;">Monto recibido</td>
+            <td style="padding:10px 0;text-align:right;font-size:18px;font-weight:bold;">${{ '{:,.2f}'.format(monto) }}</td>
+          </tr>
+          {% if ticket.monto_letras %}
+          <tr>
+            <td colspan="2" style="padding-bottom:10px;font-size:11px;text-transform:uppercase;color:#666666;">{{ ticket.monto_letras }}</td>
+          </tr>
+          {% endif %}
+          <tr>
+            <td style="padding:6px 0;color:#666666;">Método</td>
+            <td style="padding:6px 0;text-align:right;">{{ ticket.metodo or '—' }}</td>
+          </tr>
+          {% if ticket.referencia %}
+          <tr>
+            <td style="padding:6px 0;color:#666666;">Referencia</td>
+            <td style="padding:6px 0;text-align:right;">{{ ticket.referencia }}</td>
+          </tr>
+          {% endif %}
+          {% if ticket.venta_folio %}
+          <tr>
+            <td style="padding:6px 0;color:#666666;">Venta</td>
+            <td style="padding:6px 0;text-align:right;">{{ ticket.venta_folio }}</td>
+          </tr>
+          {% endif %}
+        </table>
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border-top:1px dashed #d4d4d4;font-size:13px;">
+          <tr>
+            <td style="padding:8px 0;color:#666666;">Saldo anterior</td>
+            <td style="padding:8px 0;text-align:right;">${{ '{:,.2f}'.format(saldo_antes) }}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;font-weight:bold;">Saldo actual</td>
+            <td style="padding:8px 0;text-align:right;font-weight:bold;">${{ '{:,.2f}'.format(saldo_despues) }}</td>
+          </tr>
+          {% if ticket.saldo_despues_letras %}
+          <tr>
+            <td colspan="2" style="padding-bottom:8px;font-size:11px;text-transform:uppercase;color:#666666;">{{ ticket.saldo_despues_letras }}</td>
+          </tr>
+          {% endif %}
+        </table>
+
+        <div style="margin-top:20px;border-top:1px dashed #d4d4d4;padding-top:12px;text-align:center;font-size:11px;color:#888888;">
+          {{ ticket.ticket_pie or 'Gracias por su pago.' }}
+        </div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

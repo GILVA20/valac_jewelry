@@ -1,0 +1,1 @@
+import{r as e,t,x as n}from"./shell-CypiP4z0.js";var r=n(),i=({error:n})=>(0,r.jsx)(t,{eyebrow:`Venta`,title:`Detalle`,children:(0,r.jsx)(e,{error:n})});export{i as errorComponent};

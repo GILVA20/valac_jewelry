@@ -7,5 +7,8 @@
   <li{% if request.path.startswith('/admin/studio') %} class="active"{% endif %}>
     <a href="/admin/studio/">VALAC Studio</a>
   </li>
+  <li{% if request.path.startswith('/admin/cobranza') %} class="active"{% endif %}>
+    <a href="/admin/cobranza/">VALAC Cobranza</a>
+  </li>
 </ul>
 {% endblock %}

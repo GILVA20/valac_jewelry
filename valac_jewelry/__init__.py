@@ -156,6 +156,12 @@ def create_app():
     from .routes.studio import studio_bp
     app.register_blueprint(studio_bp)
 
+    # VALAC Cobranza – SPA + API
+    from .routes.cobranza import cobranza_bp
+    app.register_blueprint(cobranza_bp)
+    from .routes.cobranza_api import cobranza_api_bp
+    app.register_blueprint(cobranza_api_bp)
+
     # Anillos de Compromiso – SPA
     from .routes.anillos_compromiso import anillos_bp
     app.register_blueprint(anillos_bp)

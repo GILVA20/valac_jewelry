@@ -13,7 +13,9 @@
   "attachments": [
     {
       "filename": "NL-306195975.pdf",
-      "text": "INVOICE NL-306195975 USD 666.99"
+      "pdf_text": [
+        "INVOICE NL-306195975 USD 666.99"
+      ]
     }
   ]
 }

@@ -13,7 +13,9 @@
   "attachments": [
     {
       "filename": "PF-17472631.pdf",
-      "text": "PROFORMA PF-17472631 USD 1189.49"
+      "pdf_text": [
+        "PROFORMA PF-17472631 USD 1189.49"
+      ]
     }
   ]
 }

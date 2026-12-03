@@ -13,7 +13,9 @@
   "attachments": [
     {
       "filename": "COMMERCIAL_INVOICE_NL-MX26112602253.pdf",
-      "text": "COMMERCIAL INVOICE NL-MX26112602253 Polished Natural Diamond"
+      "pdf_text": [
+        "COMMERCIAL INVOICE NL-MX26112602253 Polished Natural Diamond"
+      ]
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-shipupd-princess",
+  "thread_id": "thread-syn-shipupd-princess",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Actualización de envío de Nivoda - FEDEX 385753121814",
+  "date": "2026-11-30T12:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Actualización del pedido NIV-2611-17480012-1: enviado con FedEx.",
+  "attachments": []
+}

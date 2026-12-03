@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-fedex-agent",
+  "thread_id": "thread-385753121814",
+  "from": "Agente FedEx <agente.prueba@fedex.com>",
+  "to": "importador@example.com",
+  "subject": "385753121814 - documentación",
+  "date": "2026-12-01T15:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Buen día,\nPor el valor declarado se requiere despacho con agente aduanal; adjuntamos carta de tránsito y formato DICEX.\nSaludos",
+  "attachments": []
+}

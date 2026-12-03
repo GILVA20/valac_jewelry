@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-order-round",
+  "thread_id": "thread-syn-order-round",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Orden de compra de Nivoda: NIV-2611-17490001-1",
+  "date": "2026-11-12T12:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Resumen del pedido\nRound 1.01ct H SI1 - EX EX None\nIGI LG847630089\nPrecio total (1 artículo): | USD 980.00\nGastos de envio: | USD 24.99\nTotal: | USD 1004.99",
+  "attachments": []
+}

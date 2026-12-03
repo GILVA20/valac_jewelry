@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-reminder-princess",
+  "thread_id": "thread-syn-reminder-princess",
+  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Atención — pague la factura NL-306195975",
+  "date": "2026-11-27T08:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Su factura NL-306195975 tiene un saldo pendiente: | USD 666.99\nLa factura vence el 30/11/2026.",
+  "attachments": []
+}

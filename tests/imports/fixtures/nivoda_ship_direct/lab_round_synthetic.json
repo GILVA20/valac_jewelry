@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-ship-round",
+  "thread_id": "thread-syn-ship-round",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Confirmación de envío directo - 18-11-2026 72490807780",
+  "date": "2026-11-18T10:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Tu pedido NIV-2611-17490001-1 fue enviado por FedEx.",
+  "attachments": []
+}

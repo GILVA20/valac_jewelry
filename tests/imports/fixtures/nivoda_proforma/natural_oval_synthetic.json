@@ -1,0 +1,19 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-pf-oval",
+  "thread_id": "thread-syn-pf-oval",
+  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Factura proforma generada para su pedido de pago anticipado",
+  "date": "2026-11-20T10:10:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Se generó la factura proforma PF-17472631.\nTotal: | USD 1189.49\nAdjuntamos el PDF.",
+  "attachments": [
+    {
+      "filename": "PF-17472631.pdf",
+      "text": "PROFORMA PF-17472631 USD 1189.49"
+    }
+  ]
+}

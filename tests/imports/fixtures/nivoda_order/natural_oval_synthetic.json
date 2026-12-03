@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-order-oval",
+  "thread_id": "thread-syn-order-oval",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Orden de compra de Nivoda: NIV-2611-17472631-1",
+  "date": "2026-11-20T10:05:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Hola Cliente,\nGracias por tu compra.\nResumen del pedido\nOval 0.80ct G VS2 - EX VG None\nGIA 2567717179\nPrecio total (1 artículo): | USD 1164.50\nGastos de envio: | USD 24.99\nTotal: | USD 1189.49\nEquipo Nivoda",
+  "attachments": []
+}

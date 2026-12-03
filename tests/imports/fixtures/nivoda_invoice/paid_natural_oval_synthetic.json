@@ -1,0 +1,19 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-inv-oval-paid",
+  "thread_id": "thread-syn-inv-oval-paid",
+  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Factura NL-306195041 de Nivoda",
+  "date": "2026-11-23T16:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Factura Pagada\nFactura NL-306195041\nPedido: NIV-2611-17472631-1\nFecha de factura: 20/11/2026\nTotal: | USD 1189.49",
+  "attachments": [
+    {
+      "filename": "NL-306195041.pdf",
+      "text": "INVOICE NL-306195041 USD 1189.49"
+    }
+  ]
+}

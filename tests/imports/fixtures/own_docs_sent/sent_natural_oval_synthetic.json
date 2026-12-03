@@ -1,0 +1,19 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-sent-oval",
+  "thread_id": "thread-385527340823",
+  "from": "Importador <importador@example.com>",
+  "to": "importador@example.com",
+  "subject": "385527340823",
+  "date": "2026-12-01T10:00:00-06:00",
+  "label_ids": [
+    "SENT"
+  ],
+  "plaintextBody": "Adjunto documentos para el despacho simplificado de la guía 385527340823.",
+  "attachments": [
+    {
+      "filename": "385527340823_Oval_0.80ct_GIA-2567717179.zip",
+      "text": "zip"
+    }
+  ]
+}

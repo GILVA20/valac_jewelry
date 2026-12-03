@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-order-princess",
+  "thread_id": "thread-syn-order-princess",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Orden de compra de Nivoda: NIV-2611-17480012-1",
+  "date": "2026-11-21T09:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Hola Cliente,\nResumen del pedido\nPrincess 1.60ct F VS1 - EX EX None\nIGI LG844648782\nPrecio total (1 artículo): | USD 642.00\nGastos de envio: | USD 24.99\nTotal: | USD 666.99",
+  "attachments": []
+}

@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-trkchg-round",
+  "thread_id": "thread-syn-trkchg-round",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Cambio de número de seguimiento - 72490807780 a 22348922",
+  "date": "2026-11-19T10:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "El número de seguimiento de tu envío cambió.",
+  "attachments": []
+}

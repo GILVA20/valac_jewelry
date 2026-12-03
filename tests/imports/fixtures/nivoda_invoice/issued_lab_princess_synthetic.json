@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-inv-princess-issued",
+  "thread_id": "thread-syn-inv-princess-issued",
+  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Factura NL-306195975 de Nivoda",
+  "date": "2026-11-21T09:30:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Factura NL-306195975\nPedido: NIV-2611-17480012-1\nFecha de factura: 21/11/2026\nTotal: | USD 666.99\nVencimiento: 30/11/2026",
+  "attachments": []
+}

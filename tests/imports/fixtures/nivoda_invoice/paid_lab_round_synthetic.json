@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-inv-round-paid",
+  "thread_id": "thread-syn-inv-round-paid",
+  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Factura NL-306190001 de Nivoda",
+  "date": "2026-11-13T11:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Factura Pagada\nFactura NL-306190001\nCertificado: IGI LG847630089\nTotal: | USD 1004.99",
+  "attachments": []
+}

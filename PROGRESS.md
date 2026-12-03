@@ -21,3 +21,15 @@
   - **Tablas extra** respecto a la arquitectura §5: `alerts` (dedupe 12 h) y `sync_state` (historyId de Gmail). `stones` agrega `commercial_invoice`, `invoice_date`, `commercial_value_usd` (datos de la carta), `invoice_due_date`, `status_changed_at`, `art54_requested`, `fedex_polled_at`, `last_scan_*`, `estimated_delivery` y `warnings`. `stone_events` agrega `event_type` y `occurred_at`. `documents` agrega `filename`.
   - **Datos personales fuera del código:** nombre, RFC y lugar del importador vienen de `IMPORTER_NAME`, `IMPORTER_RFC` e `IMPORTER_PLACE` (el repo es público).
   - Montos: `Decimal` en Python y `numeric(12,2)` en BD; PostgREST → `Decimal(str(x))`.
+
+## Fase 1: parsers y máquina de estados ✅
+
+- Hecho: 10 parsers (`nivoda_order`, `nivoda_proforma`, `nivoda_pay_reminder`, `nivoda_invoice`, `nivoda_qc`, `nivoda_ship_direct`, `nivoda_ship_update`, `nivoda_tracking_change`, `fedex_reply`, `own_docs_sent`) + stub `bbva_transfer`; `domain/states.py` con `TRANSITIONS`; `jobs/engine.py` (advance_states); `scripts/backfill.py`.
+- `backfill --dry-run --source fixtures` reconstruye 3 piedras (oval natural, princess lab, round lab con QC y cambio de guía) y reporta el correo roto como error.
+- Decisiones:
+  - **Fixtures sintéticos** (sin acceso a Gmail) en `tests/imports/fixtures/<parser>/*_synthetic.json`. Los formatos de cuerpo son supuestos a partir de la arquitectura §7.2: **en cuanto haya Gmail, correr el backfill real y ajustar regex contra correos reales**.
+  - Se agregó el parser `own_docs_sent` (arquitectura §4.4: detectar `DOCS_SENT` por un mensaje propio con adjuntos en el hilo de la guía).
+  - Estados: 11 del flujo (`ORDERED, PAID, SHIPPED, IN_TRANSIT, AT_CUSTOMS, DOCS_PENDING, DOCS_SENT, CUSTOMS_HOLD, RELEASED, OUT_FOR_DELIVERY, DELIVERED`) + `QC_PENDING` y `CANCELLED`. `QC_RESOLVED` (manual) regresa al estado previo según `stone_events`.
+  - Origen: `LG…` → laboratorio, GIA → natural; IGI sin `LG` → **sin origen** (advertencia) y sin fracción, lo que bloquea la carta hasta confirmarlo.
+  - Resolución de piedra: pedido → factura → guía → certificado → dígitos de la proforma. Si no hay coincidencia, el correo queda en `error`, nunca se adivina.
+  - Una factura distinta a la ya registrada en la piedra es `error` (posible pago partido o correo cruzado: lo revisa Gil).

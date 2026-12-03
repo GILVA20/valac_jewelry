@@ -1,0 +1,19 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-inv-princess-paid",
+  "thread_id": "thread-syn-inv-princess-paid",
+  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Factura NL-306195975 de Nivoda",
+  "date": "2026-11-28T11:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Factura Pagada\nFactura NL-306195975\nTotal: | USD 666.99",
+  "attachments": [
+    {
+      "filename": "NL-306195975.pdf",
+      "text": "INVOICE NL-306195975 USD 666.99"
+    }
+  ]
+}

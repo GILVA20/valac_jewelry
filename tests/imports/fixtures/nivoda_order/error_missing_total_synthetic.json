@@ -1,0 +1,15 @@
+{
+  "_synthetic": true,
+  "message_id": "syn-order-broken",
+  "thread_id": "thread-syn-order-broken",
+  "from": "Nivoda <support@nivoda.com>",
+  "to": "importador@example.com",
+  "subject": "Orden de compra de Nivoda: NIV-2611-17499999-1",
+  "date": "2026-11-22T12:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Resumen del pedido\nOval 0.50ct H SI1 - VG VG None\nGIA 1111111111\nPrecio total: | USD 500.00\nGastos de envio: | USD 24.99",
+  "attachments": [],
+  "_expect_error": true
+}

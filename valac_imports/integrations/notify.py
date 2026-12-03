@@ -1,0 +1,44 @@
+"""Alertas push (ntfy). Con NOTIFY_DRY_RUN=1 (default) solo loguea.
+
+Dedupe por piedra + motivo: el mismo motivo no se repite en menos de 12 h.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+from valac_imports.config import Settings
+from valac_imports.integrations.repository import Repository
+
+log = logging.getLogger(__name__)
+DEDUPE_WINDOW = timedelta(hours=12)
+
+
+class Notifier:
+    def __init__(self, settings: Settings, repo: Repository, session: requests.Session | None = None):
+        self.settings = settings
+        self.repo = repo
+        self.session = session or requests.Session()
+        self.dry_run = settings.notify_dry_run or not settings.ntfy_topic
+
+    def alert(self, stone_id: str | None, reason: str, message: str, *,
+              title: str = "VALAC imports", priority: str = "default",
+              now: datetime | None = None, dedupe: bool = True) -> bool:
+        """True si se emitió (o se habría emitido en dry-run); False si se deduplicó."""
+        now = now or datetime.now(timezone.utc)
+        if dedupe:
+            last = self.repo.last_alert_at(stone_id, reason)
+            if last is not None and now - last < DEDUPE_WINDOW:
+                return False
+        channels = ["push"]
+        if self.dry_run:
+            log.info("[notify dry-run] %s: %s", title, message)
+        else:
+            url = f"{self.settings.ntfy_server.rstrip('/')}/{self.settings.ntfy_topic}"
+            resp = self.session.post(url, data=message.encode("utf-8"), timeout=10,
+                                     headers={"Title": title.encode("utf-8"), "Priority": priority})
+            resp.raise_for_status()
+        self.repo.record_alert(stone_id, reason, message, channels, self.dry_run)
+        return True

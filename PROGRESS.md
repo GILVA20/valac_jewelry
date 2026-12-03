@@ -11,3 +11,13 @@
 
 - Hecho: `AUDIT.md`. Hallazgo crítico: `.env` en el historial de un repo público, con secretos vigentes.
 - Pendiente: Gil rota los secretos (`BLOCKERS.md` §1).
+
+## Fase 0: fundamentos ✅ (con Gmail pendiente)
+
+- Hecho: paquete `valac_imports/` (`config`, `domain/`, `integrations/`, `scripts/`), `migrations/010_imports_schema.sql`, cliente Gmail (lectura; borradores bloqueados salvo `ALLOW_GMAIL_DRAFTS=1`), `scripts/gmail_auth.py` para generar el refresh token, `scripts/check_supabase.py`, `Dockerfile` (sin verificar).
+- `list_nivoda`: sin credenciales sale con código 2 y lista las variables faltantes → BLOCKERS §2.
+- Decisiones:
+  - **Repositorio con dos implementaciones** (`InMemoryRepo` / `SupabaseRepo`): los jobs y tests corren igual en `--dry-run` sin tocar la BD.
+  - **Tablas extra** respecto a la arquitectura §5: `alerts` (dedupe 12 h) y `sync_state` (historyId de Gmail). `stones` agrega `commercial_invoice`, `invoice_date`, `commercial_value_usd` (datos de la carta), `invoice_due_date`, `status_changed_at`, `art54_requested`, `fedex_polled_at`, `last_scan_*`, `estimated_delivery` y `warnings`. `stone_events` agrega `event_type` y `occurred_at`. `documents` agrega `filename`.
+  - **Datos personales fuera del código:** nombre, RFC y lugar del importador vienen de `IMPORTER_NAME`, `IMPORTER_RFC` e `IMPORTER_PLACE` (el repo es público).
+  - Montos: `Decimal` en Python y `numeric(12,2)` en BD; PostgREST → `Decimal(str(x))`.

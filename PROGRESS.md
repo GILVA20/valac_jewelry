@@ -42,3 +42,12 @@
   - INE, CSF y firma viven en Storage `static/` (`static/ine.<ext>`, `static/csf.pdf`, `static/firma.png`); no son filas de `documents`. Dummies en `tests/imports/assets/`.
   - El .zip usa fecha fija en sus entradas: mismo contenido → mismo sha256 → no se duplica.
   - El número de la factura comercial (`NL-MX…`) se toma del nombre del adjunto `COMMERCIAL_INVOICE_<NL-MX…>.pdf`.
+
+## Fase 3: FedEx ✅ (con credenciales pendientes)
+
+- Hecho: `integrations/fedex_client.py` (OAuth client credentials con token cacheado, `POST /track/v1/trackingnumbers` con `includeDetailedScans`, lotes de 30), `domain/fedex_rules.py` (tabla de reglas por código + texto, en inglés y español), `jobs/poll_fedex.py`, `scripts/track.py`.
+- Test: una piedra pasa por `SHIPPED → IN_TRANSIT → AT_CUSTOMS → DOCS_SENT → CUSTOMS_HOLD → RELEASED → OUT_FOR_DELIVERY → DELIVERED`; un scan tardío queda registrado sin regresar el estado; los scans no se duplican.
+- **Dónde va cada guía:** cada poll guarda `last_scan_desc`, `last_scan_location`, `last_scan_at` y `estimated_delivery` en la piedra, y cada scan en `stone_events` (línea de tiempo). `python -m valac_imports.scripts.track <guía>` lo muestra al momento.
+- Decisiones:
+  - `AT_CUSTOMS` se detecta por un scan de llegada (`AR/AF/FD/SF/PL`) **en la ciudad de la aduana** (`IMPORTS_CUSTOMS_PORT`, default Toluca), por "at destination sort facility" o por `CP` (despacho en proceso). Una llegada a Memphis no cuenta.
+  - Los códigos y textos son aproximados (arquitectura §7.3). Al tener credenciales, correr `track` con guías reales y ajustar `RULES`; los scans quedan en `stone_events.payload` para afinar.

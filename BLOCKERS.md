@@ -38,9 +38,18 @@ Ver `AUDIT.md` §6. Haz el repo privado (GitHub → Settings → General → Dan
    .\venv\Scripts\python.exe -m valac_imports.scripts.check_supabase
    ```
 
-## 4. Pendientes que no bloquean el código
+## 4. FedEx Track API → `FEDEX_API_KEY`, `FEDEX_SECRET_KEY` (para ver dónde va cada guía)
 
-- **FedEx:** crea una cuenta en https://developer.fedex.com → *Create project* → **Track API** → credenciales de sandbox → `FEDEX_API_KEY`, `FEDEX_SECRET_KEY`, `FEDEX_ENV=sandbox`.
+FedEx no manda correos de rastreo; el sistema consulta la API oficial, que tiene los mismos datos que fedex.com.
+
+1. https://developer.fedex.com → *Sign Up / Log in* con tu usuario de fedex.com.
+2. *My Projects → Create API Project* → motivo: "Track shipments" → elige **Track API** → país **Mexico** → acepta los términos.
+3. En el proyecto, pestaña **Test Key**: copia *API Key* → `FEDEX_API_KEY` y *Secret Key* → `FEDEX_SECRET_KEY`; agrega `FEDEX_ENV=sandbox`.
+4. Prueba: `.\venv\Scripts\python.exe -m valac_imports.scripts.track 385527340823`. En sandbox FedEx responde con datos de prueba, no con tu envío real.
+5. Para tus guías reales: en el proyecto → **Production Key** → *Create production key* (puede pedir tu número de cuenta FedEx o aprobación). Cambia las 2 llaves y `FEDEX_ENV=production`. Corre `track` con guías reales y mándame la salida para ajustar las reglas.
+
+## 5. Pendientes que no bloquean el código
+
 - **ntfy:** instala la app ntfy en el celular, suscríbete a un topic largo y aleatorio y ponlo en `NTFY_TOPIC`. Deja `NOTIFY_DRY_RUN=1` hasta probar.
 - **LibreOffice** (carta en PDF): `winget install TheDocumentFoundation.LibreOffice`.
 - **Docker:** no está instalado; el `Dockerfile` no se verificó.

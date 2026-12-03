@@ -26,6 +26,7 @@ class Parser(ABC):
     name: str
     sender_pattern: re.Pattern
     subject_pattern: re.Pattern | None = None
+    wants_attachments: bool = False  # el engine descarga los PDF adjuntos antes de parsear
 
     def matches(self, email: Email) -> bool:
         if not self.sender_pattern.search(email.sender_address):
@@ -36,6 +37,14 @@ class Parser(ABC):
     def parse(self, email: Email) -> list[Event]: ...
 
     # ---- helpers
+    @staticmethod
+    def full_text(email: Email) -> str:
+        """Cuerpo + texto de los PDF adjuntos ya descargados."""
+        from valac_imports.documents.pdf_text import is_pdf, pdf_text
+
+        parts = [email.body]
+        parts += [pdf_text(a.data) for a in email.attachments if a.data and is_pdf(a.filename, a.mime_type)]
+        return "\n".join(p for p in parts if p)
     def event(self, email: Email, type_: str, data: dict, suffix: str = "") -> Event:
         return Event(type=type_, source="gmail", ref_id=f"{email.message_id}{suffix}",
                      occurred_at=email.date, data={"message_id": email.message_id,
@@ -66,6 +75,17 @@ def require_money(pattern: re.Pattern | str, text: str, field: str, parser: str)
         return to_decimal(raw)
     except ValueError as exc:
         raise ParseError(f"{parser}: monto inválido en '{field}'") from exc
+
+
+def optional_money(pattern: re.Pattern | str, text: str) -> Decimal | None:
+    """Monto si aparece; None si no (no se rellena). Un monto mal formado sí es error."""
+    raw = optional(pattern, text)
+    if raw is None:
+        return None
+    try:
+        return to_decimal(raw)
+    except ValueError as exc:
+        raise ParseError(f"monto inválido: {raw!r}") from exc
 
 
 def parse_date_dmy(raw: str | None) -> date | None:

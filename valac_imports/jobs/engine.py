@@ -62,6 +62,20 @@ def _proforma_digits(proforma: str) -> str:
     return proforma.split("-", 1)[1]
 
 
+def with_pdf_data(email: Email, fetch) -> Email:
+    """Descarga (una sola vez) los PDF adjuntos; ingest reutiliza los bytes."""
+    from dataclasses import replace
+
+    from valac_imports.documents.pdf_text import is_pdf
+
+    atts = tuple(
+        replace(a, data=fetch(email.message_id, a.attachment_id))
+        if a.data is None and a.attachment_id and is_pdf(a.filename, a.mime_type) else a
+        for a in email.attachments
+    )
+    return replace(email, attachments=atts)
+
+
 class Engine:
     def __init__(self, repo: Repository, alerts: AlertSink | None = None, *,
                  customs_port: str | None = None,
@@ -83,6 +97,9 @@ class Engine:
         if parser is None:
             self.repo.record_processed(email.message_id, None, None, "ignored", None)
             return ProcessResult("ignored")
+        if parser.wants_attachments and fetch_attachment is not None:
+            # Errores de red se propagan: el correo no se marca y se reintenta en el siguiente poll.
+            email = with_pdf_data(email, fetch_attachment)
         try:
             events = parser.parse(email)
             stone_ids: list[str] = []

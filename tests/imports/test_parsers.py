@@ -64,8 +64,20 @@ def test_invoice_paid_and_issued():
     (paid,) = _parse("nivoda_invoice", "paid_natural_oval_synthetic.json")
     assert (paid.type, paid.data["invoice"], paid.data["invoice_date"]) == (
         S.INVOICE_PAID, "NL-306195041", date(2026, 11, 20))
+    # el cuerpo real no trae pedido ni monto: salen del PDF adjunto
+    assert (paid.data["order"], paid.data["cert"], paid.data["amount"]) == (
+        "NIV-2611-17472631-1", "2567717179", Decimal("1189.49"))
     (issued,) = _parse("nivoda_invoice", "issued_lab_princess_synthetic.json")
     assert issued.type == S.INVOICE_ISSUED and issued.data["due_date"] == date(2026, 11, 30)
+
+
+def test_invoice_without_pdf_has_no_link_and_no_amount():
+    from dataclasses import replace
+
+    email = load_fixture(FIXTURES / "nivoda_invoice" / "paid_natural_oval_synthetic.json")
+    (ev,) = find_parser(email).parse(replace(email, attachments=()))
+    assert ev.type == S.INVOICE_PAID
+    assert (ev.data["order"], ev.data["cert"], ev.data["amount"]) == (None, None, None)
 
 
 def test_pay_reminder():

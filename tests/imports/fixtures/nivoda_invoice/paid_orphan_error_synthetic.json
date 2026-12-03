@@ -1,0 +1,26 @@
+{
+  "_synthetic": true,
+  "_note": "Factura cuyo PDF no trae pedido ni certificado: debe quedar en error, sin adivinar la piedra.",
+  "message_id": "syn-inv-orphan",
+  "thread_id": "thread-syn-inv-orphan",
+  "from": "invoicing@nivoda.com",
+  "to": "importador@example.com",
+  "subject": "Factura NL-306199999 de Nivoda",
+  "date": "2026-11-24T10:00:00-06:00",
+  "label_ids": [
+    "INBOX"
+  ],
+  "plaintextBody": "Valacjoyas - NL-306199999\nFactura Pagada\nEstimado Cliente,\nTe adjuntamos la factura de Nivoda NL-306199999. También puedes ver tu factura en línea.\nSi tiene alguna pregunta o desea obtener más información, comuníquese con nosotros por correo electrónico\ninvoicing@nivoda.com\nNivoda, Suite 202, 100 Hatton Garden, London, EC1N 8NX, United Kingdom",
+  "attachments": [
+    {
+      "filename": "NL-306199999.pdf",
+      "attachment_id": "att-orphan",
+      "pdf_text": [
+        "Nivoda Limited",
+        "INVOICE NL-306199999",
+        "Total    USD 500.00",
+        "PAID"
+      ]
+    }
+  ]
+}

@@ -40,7 +40,7 @@ def test_backfill_reconstructs_november_stones(engine):
     assert [e["to_status"] for e in repo.list_events(round_["id"]) if e["to_status"]] == [
         S.ORDERED, S.PAID, S.QC_PENDING, S.SHIPPED]
     errors = repo.list_processed("error")
-    assert [p["gmail_message_id"] for p in errors] == ["syn-order-broken"]
+    assert sorted(p["gmail_message_id"] for p in errors) == ["syn-inv-orphan", "syn-order-broken"]
 
 
 def test_backfill_is_idempotent(engine):
@@ -99,3 +99,35 @@ def test_invoice_conflict_is_an_error(engine):
     email = load_fixture(FIXTURES / "nivoda_invoice" / "paid_natural_oval_synthetic.json")
     other = replace(email, message_id="dup", subject="Factura NL-999999999 de Nivoda")
     assert engine.process_email(other).result == "error"
+
+
+def test_real_invoice_email_downloads_pdf_once_and_links_stone(tmp_path):
+    """Como en Gmail: el adjunto llega sin bytes; se baja, se lee el pedido del PDF y se guarda."""
+    from valac_imports.documents.intake import DocumentService
+    from valac_imports.integrations.storage import LocalStorage
+
+    repo = InMemoryRepo()
+    docs = DocumentService(repo, LocalStorage(tmp_path))
+    engine = Engine(repo, CollectingAlerts(), customs_port="Toluca", documents=docs)
+    engine.process_email(load_fixture(FIXTURES / "nivoda_order" / "natural_oval_synthetic.json"))
+    email = load_fixture(FIXTURES / "nivoda_invoice" / "paid_natural_oval_synthetic.json")
+    pdf = email.attachments[0].data
+    gmail_like = replace(email, attachments=(replace(email.attachments[0], data=None),))
+    calls = []
+
+    def fetch(message_id, attachment_id):
+        calls.append((message_id, attachment_id))
+        return pdf
+
+    res = engine.process_email(gmail_like, fetch)
+    assert res.result == "ok" and calls == [("syn-inv-oval-paid", "att-oval-inv")]
+    stone = repo.find_stone("nivoda_order", "NIV-2611-17472631-1")
+    assert (stone["status"], stone["nivoda_invoice"]) == (S.PAID, "NL-306195041")
+    (doc,) = repo.list_documents(stone["id"])
+    assert (doc["kind"], doc["filename"]) == ("nivoda_invoice", "NL-306195041.pdf")
+
+
+def test_invoice_whose_pdf_has_no_order_is_review_error(engine):
+    res = engine.process_email(load_fixture(FIXTURES / "nivoda_invoice" / "paid_orphan_error_synthetic.json"))
+    assert res.result == "error" and "NL-306199999" in res.error
+    assert engine.alerts.sent[-1][1] == "revisar_correo:syn-inv-orphan"

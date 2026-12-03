@@ -11,12 +11,22 @@ from valac_imports.domain.models import Attachment, Email
 DEFAULT_FIXTURES_DIR = REPO_ROOT / "tests" / "imports" / "fixtures"
 
 
+def _attachment_bytes(a: dict) -> bytes | None:
+    """`pdf_text` → PDF real con texto extraíble; `text` → bytes crudos."""
+    if "pdf_text" in a:
+        from valac_imports.documents.pdf_text import text_pdf
+
+        return text_pdf(a["pdf_text"])
+    if "text" in a:
+        return a["text"].encode("utf-8")
+    return None
+
+
 def load_email(path: Path) -> Email:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     atts = tuple(
         Attachment(filename=a["filename"], mime_type=a.get("mime_type", "application/pdf"),
-                   attachment_id=a.get("attachment_id"),
-                   data=a["text"].encode("utf-8") if "text" in a else None)
+                   attachment_id=a.get("attachment_id"), data=_attachment_bytes(a))
         for a in raw.get("attachments", [])
     )
     return Email(

@@ -56,6 +56,7 @@ $env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py                
   - Origen: `LG…` → laboratorio, GIA → natural; IGI sin `LG` → **sin origen** (advertencia) y sin fracción, lo que bloquea la carta hasta confirmarlo.
   - Resolución de piedra: pedido → factura → guía → certificado → dígitos de la proforma. Si no hay coincidencia, el correo queda en `error`, nunca se adivina.
   - Una factura distinta a la ya registrada en la piedra es `error` (posible pago partido o correo cruzado: lo revisa Gil).
+  - **Factura Nivoda (formato real, captura del 3 dic):** el cuerpo solo dice "Factura Pagada" + número NL-; el pedido, el certificado y el total vienen **en el PDF adjunto** (`NL-<n>.pdf`). `nivoda_invoice` y `nivoda_proforma` tienen `wants_attachments=True`: el engine baja los PDF por la API de Gmail antes de parsear y lee cuerpo + texto del PDF (`pypdf`). El monto es opcional (si no aparece no se inventa; solo no se compara). Si el PDF no trae pedido ni certificado, el correo queda en `error` para revisión. El enlace "ver en línea" no se usa: el adjunto basta y evita depender de la sesión de Nivoda. La API GraphQL de Nivoda (inventario, holds y pedidos) no documenta descarga de facturas.
 
 ## Fase 2: documentos y paquete ✅
 

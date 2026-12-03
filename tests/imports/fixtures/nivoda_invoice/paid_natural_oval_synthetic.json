@@ -1,19 +1,32 @@
 {
   "_synthetic": true,
+  "_note": "Formato del correo real (captura 3 dic 2026): el cuerpo no trae monto ni pedido; van en el PDF.",
   "message_id": "syn-inv-oval-paid",
   "thread_id": "thread-syn-inv-oval-paid",
-  "from": "Nivoda Invoicing <invoicing@nivoda.com>",
+  "from": "invoicing@nivoda.com",
   "to": "importador@example.com",
   "subject": "Factura NL-306195041 de Nivoda",
   "date": "2026-11-23T16:00:00-06:00",
   "label_ids": [
     "INBOX"
   ],
-  "plaintextBody": "Factura Pagada\nFactura NL-306195041\nPedido: NIV-2611-17472631-1\nFecha de factura: 20/11/2026\nTotal: | USD 1189.49",
+  "plaintextBody": "Valacjoyas - NL-306195041\nFactura Pagada\nEstimado Cliente,\nTe adjuntamos la factura de Nivoda NL-306195041. También puedes ver tu factura en línea.\nSi tiene alguna pregunta o desea obtener más información, comuníquese con nosotros por correo electrónico\ninvoicing@nivoda.com\nNivoda, Suite 202, 100 Hatton Garden, London, EC1N 8NX, United Kingdom",
   "attachments": [
     {
       "filename": "NL-306195041.pdf",
-      "text": "INVOICE NL-306195041 USD 1189.49"
+      "attachment_id": "att-oval-inv",
+      "pdf_text": [
+        "Nivoda Limited",
+        "INVOICE NL-306195041",
+        "Invoice Date: 20/11/2026",
+        "Bill to: Cliente Prueba",
+        "Order: NIV-2611-17472631-1",
+        "Oval 0.80ct G VS2 GIA 2567717179    USD 1,164.50",
+        "Shipping    USD 24.99",
+        "Subtotal    USD 1,189.49",
+        "Total    USD 1,189.49",
+        "PAID"
+      ]
     }
   ]
 }

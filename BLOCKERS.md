@@ -1,0 +1,48 @@
+# BLOCKERS.md: lo que necesita a Gil
+
+Orden sugerido. Cada punto trae el paso exacto.
+
+## 1. 🔴 Secretos expuestos (antes que nada)
+
+Ver `AUDIT.md` §6. Haz el repo privado (GitHub → Settings → General → Danger Zone → *Change visibility*) y rota `MP_ACCESS_TOKEN`, `MAIL_PASSWORD`, `ADMIN_PASSWORD`, `SECRET_KEY` y `ClientSecretMercadoLibre`.
+
+## 2. Gmail OAuth → `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`
+
+1. https://console.cloud.google.com → crea o elige un proyecto (p. ej. `valac-imports`).
+2. *APIs & Services → Library* → **Gmail API** → *Enable*.
+3. *APIs & Services → OAuth consent screen* (Google Auth Platform):
+   - *User type*: **External**. Nombre de la app: `valac-imports`. Usa tu correo como soporte y contacto.
+   - *Data access / Scopes*: agrega `https://www.googleapis.com/auth/gmail.readonly` y `https://www.googleapis.com/auth/gmail.compose`.
+   - *Audience*: pulsa **Publish app → In production**. En *Testing*, el refresh token caduca a los 7 días. Google mostrará "app no verificada"; para uso personal está bien.
+4. *Clients → Create client* → tipo **Desktop app** → descarga el JSON como `client_secret.json` en la **raíz del repo**. Está ignorado por git (`.gitignore`); bórralo al terminar.
+5. Corre:
+   ```powershell
+   .\venv\Scripts\python.exe -m valac_imports.scripts.gmail_auth client_secret.json
+   ```
+   Se abre el navegador → elige tu cuenta → "Avanzado → Ir a valac-imports (no seguro)" → *Permitir*. El script imprime **solo** las 3 líneas `GMAIL_*=...` para pegarlas en `.env`.
+6. Verifica:
+   ```powershell
+   .\venv\Scripts\python.exe -m valac_imports.scripts.list_nivoda
+   ```
+   Debe imprimir asuntos de correos de nivoda.com.
+7. Borra `client_secret.json`.
+
+## 3. Supabase: `SUPABASE_SERVICE_ROLE_KEY` + migración
+
+1. Supabase → tu proyecto → **Project Settings → API Keys**. Copia la **`service_role`** (en la UI nueva: *Secret keys → `sb_secret_...`*; cualquiera de las dos sirve).
+2. Agrégala a `.env` como `SUPABASE_SERVICE_ROLE_KEY=...` y en el host solo para los procesos `web` y `worker` del backend. **Nunca** la pongas en templates ni en JS.
+3. **SQL Editor → New query** → pega `migrations/010_imports_schema.sql` → *Run*. Solo crea objetos en el schema `imports` y el bucket privado `imports-docs`.
+4. **Project Settings → Data API → Exposed schemas** → agrega `imports` → *Save*.
+5. Verifica:
+   ```powershell
+   .\venv\Scripts\python.exe -m valac_imports.scripts.check_supabase
+   ```
+
+## 4. Pendientes que no bloquean el código
+
+- **FedEx:** crea una cuenta en https://developer.fedex.com → *Create project* → **Track API** → credenciales de sandbox → `FEDEX_API_KEY`, `FEDEX_SECRET_KEY`, `FEDEX_ENV=sandbox`.
+- **ntfy:** instala la app ntfy en el celular, suscríbete a un topic largo y aleatorio y ponlo en `NTFY_TOPIC`. Deja `NOTIFY_DRY_RUN=1` hasta probar.
+- **LibreOffice** (carta en PDF): `winget install TheDocumentFoundation.LibreOffice`.
+- **Docker:** no está instalado; el `Dockerfile` no se verificó.
+- **BBVA:** activa las notificaciones por correo de transferencias internacionales; con el primer correo se escribe el parser `bbva_transfer`.
+- **Archivos reales** (INE, CSF, `firma.png`): súbelos al bucket privado `imports-docs` en `static/` (ver `PROGRESS.md`).

@@ -33,3 +33,8 @@ valacjoyas-e23f2-firebase-adminsdk-fbsvc-f4e24e9ab4.json
 .vscode/
 .idea/
 
+
+# valac-imports
+client_secret*.json
+/tmp_imports/
+

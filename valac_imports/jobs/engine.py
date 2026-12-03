@@ -146,7 +146,8 @@ class Engine:
         if recorded and target and target != current:
             updates.update(status=target, status_changed_at=ev.occurred_at or self.now())
             if target in S.ACTION_STATES:
-                updates.update(action_required=True, action_reason=S.STATE_ACTION_REASON[target])
+                updates.update(action_required=True,
+                               action_reason=ev.data.get("action_reason") or S.STATE_ACTION_REASON[target])
             else:
                 updates.update(action_required=False, action_reason=None)
         if updates:

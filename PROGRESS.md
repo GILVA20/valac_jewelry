@@ -33,3 +33,12 @@
   - Origen: `LG…` → laboratorio, GIA → natural; IGI sin `LG` → **sin origen** (advertencia) y sin fracción, lo que bloquea la carta hasta confirmarlo.
   - Resolución de piedra: pedido → factura → guía → certificado → dígitos de la proforma. Si no hay coincidencia, el correo queda en `error`, nunca se adivina.
   - Una factura distinta a la ya registrada en la piedra es `error` (posible pago partido o correo cruzado: lo revisa Gil).
+
+## Fase 2: documentos y paquete ✅
+
+- Hecho: `documents/intake.py` (clasifica adjuntos por nombre, guarda en Storage `stones/<pedido>/<tipo>/…` y registra en `documents`), `domain/rules.py` (`package_ready()`, `describe()`), `documents/package.py` (.zip determinista + `DESCRIPCION.txt` + comprobantes unidos con `pypdf`), `jobs/build_package.py`.
+- Test: el oval natural con pago partido genera `385527340823_Oval_0.80ct_GIA-2567717179.zip` con los 8 archivos. Si falta algo → `DOCS_PENDING` con la lista exacta ("Falta: certificado"); el botón "rearmar" lo regresa a `AT_CUSTOMS`.
+- Decisiones:
+  - INE, CSF y firma viven en Storage `static/` (`static/ine.<ext>`, `static/csf.pdf`, `static/firma.png`); no son filas de `documents`. Dummies en `tests/imports/assets/`.
+  - El .zip usa fecha fija en sus entradas: mismo contenido → mismo sha256 → no se duplica.
+  - El número de la factura comercial (`NL-MX…`) se toma del nombre del adjunto `COMMERCIAL_INVOICE_<NL-MX…>.pdf`.

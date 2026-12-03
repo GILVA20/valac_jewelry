@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from valac_imports.domain.models import Email
-from valac_imports.scripts.fixtures import load_email as load_fixture
+from valac_imports.scripts.fixtures import load_email as load_fixture  # noqa: F401 - usado por los tests
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ASSETS = Path(__file__).parent / "assets"
@@ -41,10 +40,3 @@ def settings(tmp_path):
 
 def all_fixtures() -> list[Path]:
     return sorted(FIXTURES.rglob("*.json"))
-
-
-@pytest.fixture
-def fixture_email():
-    def _load(parser: str, name: str) -> Email:
-        return load_fixture(FIXTURES / parser / name)
-    return _load

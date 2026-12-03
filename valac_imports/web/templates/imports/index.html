@@ -1,0 +1,49 @@
+{% extends "imports/base.html" %}
+{% block content %}
+<div class="counters">
+  <div class="counter red"><b>{{ counters.action }}</b>Requieren acción</div>
+  <div class="counter"><b>{{ counters.transit }}</b>En tránsito</div>
+  <div class="counter"><b>{{ counters.delivered_month }}</b>Entregadas este mes</div>
+</div>
+
+<form class="filters" method="get">
+  <select name="status" aria-label="Estado">
+    <option value="">Todos los estados</option>
+    {% for s in states %}<option value="{{ s }}" {{ 'selected' if s == f_status }}>{{ status_label(s) }}</option>{% endfor %}
+  </select>
+  <select name="origin" aria-label="Origen">
+    <option value="">Natural y lab</option>
+    <option value="natural" {{ 'selected' if f_origin == 'natural' }}>Natural</option>
+    <option value="lab_grown" {{ 'selected' if f_origin == 'lab_grown' }}>Laboratorio</option>
+  </select>
+  <input type="month" name="month" value="{{ f_month }}" aria-label="Mes de compra">
+  <button class="btn" type="submit">Filtrar</button>
+</form>
+
+{% for s in stones %}
+<div class="card {{ 'action' if s.action_required }}">
+  <div class="row">
+    <strong>{{ s.shape or '?' }} {{ s.carat or '?' }}ct</strong>
+    <span>{{ s.color or '-' }}/{{ s.clarity or '-' }}</span>
+    <span class="muted">{{ s.lab }} {{ s.cert_number }}</span>
+    <span class="muted">{{ 'Natural' if s.origin == 'natural' else ('Lab' if s.origin == 'lab_grown' else 'Origen ?') }}</span>
+    <span class="chip {{ chip(s) }}">{{ status_label(s.status) }}</span>
+    <span class="muted">{{ days_in_state(s) }} d</span>
+  </div>
+  {% if s.action_required %}<div class="reason">{{ s.action_reason }}</div>{% endif %}
+  <div class="row muted">
+    <span>{{ s.nivoda_order }}</span>
+    {% if s.tracking_number %}<a href="{{ tracking_url(s.tracking_number) }}" target="_blank" rel="noopener noreferrer">FedEx {{ s.tracking_number }}</a>{% endif %}
+    {% if s.last_scan_desc %}<span>📍 {{ s.last_scan_desc }}{% if s.last_scan_location %} · {{ s.last_scan_location }}{% endif %}{% if s.last_scan_at %} · {{ s.last_scan_at.strftime('%d/%m %H:%M') }}{% endif %}</span>{% endif %}
+    {% if s.estimated_delivery and s.status not in ('DELIVERED', 'CANCELLED') %}<span>ETA {{ s.estimated_delivery.strftime('%d/%m') }}</span>{% endif %}
+  </div>
+  <div class="row" style="margin-top:.5rem">
+    <a class="btn primary" href="{{ url_for('imports_dashboard.detail', stone_id=s.id) }}">Ver documentos</a>
+    {% if zips.get(s.id) %}<a class="btn" href="{{ url_for('imports_dashboard.download', stone_id=s.id, doc_id=zips[s.id].id) }}">Descargar .zip</a>{% endif %}
+    {% if s.fedex_thread_id %}<a class="btn" href="https://mail.google.com/mail/u/0/#all/{{ s.fedex_thread_id }}" target="_blank" rel="noopener noreferrer">Abrir hilo en Gmail</a>{% endif %}
+  </div>
+</div>
+{% else %}
+<p class="muted">No hay piedras con esos filtros.</p>
+{% endfor %}
+{% endblock %}

@@ -96,7 +96,7 @@ class Repository(ABC):
     # --- alerts
     @abstractmethod
     def record_alert(self, stone_id: str | None, reason: str, message: str,
-                     channels: list[str], dry_run: bool) -> None: ...
+                     channels: list[str], dry_run: bool, created_at: datetime | None = None) -> None: ...
     @abstractmethod
     def last_alert_at(self, stone_id: str | None, reason: str) -> datetime | None: ...
 
@@ -211,9 +211,10 @@ class InMemoryRepo(Repository):
         return [{**a, "payment": dict(self.payments[a["payment_id"]])}
                 for a in self.allocations if a["stone_id"] == stone_id]
 
-    def record_alert(self, stone_id, reason, message, channels, dry_run):
+    def record_alert(self, stone_id, reason, message, channels, dry_run, created_at=None):
         self.alerts.append({"stone_id": stone_id, "reason": reason, "message": message,
-                            "channels": list(channels), "dry_run": dry_run, "created_at": utcnow()})
+                            "channels": list(channels), "dry_run": dry_run,
+                            "created_at": created_at or utcnow()})
 
     def last_alert_at(self, stone_id, reason):
         times = [a["created_at"] for a in self.alerts if a["stone_id"] == stone_id and a["reason"] == reason]
@@ -367,9 +368,10 @@ class SupabaseRepo(Repository):
             out.append(item)
         return out
 
-    def record_alert(self, stone_id, reason, message, channels, dry_run):
+    def record_alert(self, stone_id, reason, message, channels, dry_run, created_at=None):
         self._t("alerts").insert({"stone_id": stone_id, "reason": reason, "message": message,
-                                  "channels": list(channels), "dry_run": dry_run}).execute()
+                                  "channels": list(channels), "dry_run": dry_run,
+                                  "created_at": (created_at or utcnow()).isoformat()}).execute()
 
     def last_alert_at(self, stone_id, reason):
         q = self._t("alerts").select("created_at").eq("reason", reason)

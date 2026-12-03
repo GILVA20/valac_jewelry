@@ -50,6 +50,10 @@ FedEx no manda correos de rastreo; el sistema consulta la API oficial, que tiene
 
 ## 5. Pendientes que no bloquean el código
 
+- **Datos del importador** en `.env` (para la carta, el .zip y el correo): `IMPORTER_NAME`, `IMPORTER_RFC`, `IMPORTER_PLACE` (p. ej. "Progreso de Obregón, Hidalgo"). Opcional: `SIMPLIFIED_LIMIT_USD` (límite vigente del despacho simplificado) y `FEDEX_REPLY_TO`.
+- **Revisa el texto de la carta** (`valac_imports/documents/templates/carta_art54.docx`): es un borrador mío. Si tienes tu plantilla, reemplázala conservando los marcadores `{{ … }}` (lista en `scripts/make_art54_template.py`).
+- **Worker en el host:** el `Procfile` ya tiene `worker:`. Escálalo (1 instancia) solo después de los puntos 2–4; sin `SUPABASE_SERVICE_ROLE_KEY` sale con código 2.
+- **Borradores en Gmail:** cuando quieras que el sistema los cree, agrega `ALLOW_GMAIL_DRAFTS=1` (requiere el scope `gmail.compose`, que ya pide `gmail_auth`).
 - **ntfy:** instala la app ntfy en el celular, suscríbete a un topic largo y aleatorio y ponlo en `NTFY_TOPIC`. Deja `NOTIFY_DRY_RUN=1` hasta probar.
 - **LibreOffice** (carta en PDF): `winget install TheDocumentFoundation.LibreOffice`.
 - **Docker:** no está instalado; el `Dockerfile` no se verificó.

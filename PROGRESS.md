@@ -1,5 +1,28 @@
 # PROGRESS.md: valac-imports
 
+## Resumen (2 dic 2026)
+
+1. **Funciona (con mocks y datos sintéticos):** parsers de Nivoda y FedEx, máquina de estados, engine idempotente, backfill `--dry-run`, intake de adjuntos, `package_ready()`, .zip estándar, pago partido, cliente FedEx Track API + reglas, carta Art. 54 (.docx), borrador MIME en el hilo, dashboard `/admin/envios`, worker APScheduler y digest diario.
+2. **Tests:** 160 en verde, 1 saltado (PDF real de la carta: falta LibreOffice). `.\venv\Scripts\python.exe -m pytest -q tests/imports`.
+3. **Demo local sin credenciales:** `$env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py` → http://127.0.0.1:5000/admin/envios/ (login admin).
+4. **Falta (credenciales):** Gmail OAuth, `SUPABASE_SERVICE_ROLE_KEY` + migración 010, FedEx Track API. Sin ellas, nada corre contra datos reales.
+5. **Falta (validación real):** los regex de los parsers y las reglas de FedEx se basan en ejemplos de la arquitectura; hay que ajustarlos con correos y scans reales.
+6. **Falta:** parser `bbva_transfer` (sin correo real), UI para asignar un pago existente a otra piedra, PDF real de la carta (LibreOffice), `docker build`, Tailwind en el dashboard.
+7. **🔴 Urgente:** el `.env` con secretos vigentes está en el historial de un repo **público** (`AUDIT.md` §6).
+8. **Mañana, primero:** (a) hacer privado el repo y rotar secretos (`BLOCKERS.md` §1);
+9. (b) Gmail OAuth + `backfill --dry-run --since 2026-11-01` real y revisar "Correos a revisar" (`BLOCKERS.md` §2);
+10. (c) service_role + migración 010 + llaves FedEx; luego `track <guía>` con guías reales (`BLOCKERS.md` §3–4).
+
+## Cómo correrlo (5 comandos)
+
+```powershell
+.\venv\Scripts\python.exe -m pytest -q tests/imports                                  # tests
+.\venv\Scripts\python.exe -m valac_imports.scripts.backfill --dry-run --source fixtures # demo backfill
+.\venv\Scripts\python.exe -m valac_imports.scripts.track 385527340823                  # dónde va una guía (FedEx)
+$env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py                        # dashboard demo /admin/envios
+.\venv\Scripts\python.exe -m valac_imports.worker --once                               # jobs una vez (requiere Supabase)
+```
+
 ## Decisiones globales
 
 - **Dónde vive:** el repo es la app Flask de VALAC → paquete autocontenido `valac_imports/`. Fuera de él solo cambia: registro del blueprint en `valac_jewelry/__init__.py`, `requirements.txt`, `Procfile` (`worker`), `.gitignore` y `migrations/010_imports_schema.sql`.
@@ -61,3 +84,22 @@
   - La fracción se valida contra el origen (natural 7102.39.01, laboratorio 7104.91.01).
   - El texto de la plantilla es un borrador mío: **Gil debe revisarlo o reemplazarlo por su plantilla** manteniendo los marcadores.
   - Borradores: solo con `ALLOW_GMAIL_DRAFTS=1` (default 0). Sin eso se arma el .zip y la alerta dice "Paquete .zip listo en el dashboard".
+
+## Fase 5: dashboard, worker y digest ✅
+
+- Hecho: blueprint `imports_dashboard` en `/admin/envios` (lista con contadores y filtros, detalle con checklist, pagos, documentos, línea de tiempo de scans y acciones, configuración de INE/CSF/firma); `services.py` (wiring producción/demo); `jobs/poll_gmail.py`; `jobs/daily.py` (digest 8:30, recordatorio de más de 48 h en `CUSTOMS_HOLD`, factura por vencer, límite del despacho simplificado); `worker.py` (APScheduler); `Procfile` con `worker:`; blueprint registrado en `valac_jewelry/__init__.py`.
+- Verificado: la app real (`create_app()` + waitress) levanta; `/admin/envios/` responde 302 a login para anónimos y 200 para el admin, con las 3 piedras del backfill. Test del pago partido NL-306195041 (1,010.39 + 179.10 = 1,189.49) en `test_package.py`.
+- Decisiones:
+  - **Auth:** `@login_required` + `is_admin` en un `before_request` del blueprint; CSRF propio en sesión para los POST (la app no tiene CSRF global).
+  - **Runtime diferido:** el dashboard arma su conexión al primer request. Si falta `SUPABASE_SERVICE_ROLE_KEY` responde 503 con la lista de variables; la tienda no se ve afectada.
+  - **CSS propio inline**, no Tailwind: `output.css` no escanea `valac_imports/` y cambiar `tailwind.config.js` está fuera de lo permitido. Para migrar: agregar `./valac_imports/web/templates/**/*.html` al `content` y `npm run build-css`.
+  - **Jobs:** 4 programados (`poll_gmail` cada 10 min de 6 a 23 h, `poll_fedex` cada 30 min con frecuencia por piedra, `build_package` cada hora para `DOCS_PENDING`, `daily_digest` 8:30); `advance_states` corre dentro de cada poll. Job store en memoria (no hay connection string de Postgres); la idempotencia evita duplicados al reiniciar.
+  - `poll_gmail` usa `messages.list` con ventana de 3 días + `processed_messages`, en vez de `history.list`: más simple, igual de idempotente.
+  - El botón "Rearmar paquete" puede generar la carta en el proceso web (que ya usa service_role según §4.1). Si se quiere que la firma solo la lea el worker, mover el armado a una cola del worker.
+  - Pendiente: UI para asignar un pago existente a otra piedra (el engine ya lo soporta: `Engine.allocate_payment`).
+
+## Pasada final
+
+- Suite completa: 160 en verde, 1 saltado (LibreOffice).
+- Seguridad (arquitectura §12.1): bucket privado y URLs firmadas de 10 min ✓; secretos solo por env ✓ (`gmail_auth` imprime el token a propósito para pegarlo en `.env`); scopes `readonly` + `compose`, sin `send` ✓; RLS sin políticas ✓; autoescape sin `|safe` ✓; uploads con lista de extensiones y 15 MB ✓; queries sin concatenar ✓.
+- `docker build`: no verificado (Docker no instalado) → `BLOCKERS.md`.

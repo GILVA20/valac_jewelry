@@ -40,5 +40,5 @@ class Notifier:
             resp = self.session.post(url, data=message.encode("utf-8"), timeout=10,
                                      headers={"Title": title.encode("utf-8"), "Priority": priority})
             resp.raise_for_status()
-        self.repo.record_alert(stone_id, reason, message, channels, self.dry_run)
+        self.repo.record_alert(stone_id, reason, message, channels, self.dry_run, now)
         return True

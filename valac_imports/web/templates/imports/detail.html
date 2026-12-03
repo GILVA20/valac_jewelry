@@ -1,0 +1,124 @@
+{% extends "imports/base.html" %}
+{% block title %}{{ stone.tracking_number or stone.nivoda_order }}{% endblock %}
+{% block content %}
+<h1>{{ stone.shape }} {{ stone.carat }}ct {{ stone.color }}/{{ stone.clarity }} · {{ stone.lab }} {{ stone.cert_number }}
+  <span class="chip {{ chip(stone) }}">{{ status_label(stone.status) }}</span></h1>
+{% if stone.action_required %}<p class="reason">⚠ {{ stone.action_reason }}</p>{% endif %}
+{% for w in stone.warnings or [] %}<p class="muted">⚠ {{ w }}</p>{% endfor %}
+
+<div class="row">
+  {% if tracking_url %}<a class="btn" href="{{ tracking_url }}" target="_blank" rel="noopener noreferrer">Rastreo FedEx</a>{% endif %}
+  {% if gmail_url %}<a class="btn" href="{{ gmail_url }}" target="_blank" rel="noopener noreferrer">Hilo en Gmail</a>{% endif %}
+  {% if cert_url %}<a class="btn" href="{{ cert_url }}" target="_blank" rel="noopener noreferrer">Verificar certificado</a>{% endif %}
+  <a class="btn" href="https://app.nivoda.com" target="_blank" rel="noopener noreferrer">Nivoda</a>
+</div>
+
+<div class="grid2">
+<section class="card">
+  <h2>Datos</h2>
+  <table>
+    <tr><th>Pedido</th><td>{{ stone.nivoda_order }}</td></tr>
+    <tr><th>Factura Nivoda</th><td>{{ stone.nivoda_invoice or '—' }}</td></tr>
+    <tr><th>Proforma</th><td>{{ stone.proforma or '—' }}</td></tr>
+    <tr><th>Factura comercial</th><td>{{ stone.commercial_invoice or '—' }}{% if stone.invoice_date %} · {{ stone.invoice_date }}{% endif %}{% if stone.commercial_value_usd %} · USD {{ stone.commercial_value_usd }}{% endif %}</td></tr>
+    <tr><th>Origen / fracción</th><td>{{ stone.origin or 'sin confirmar' }} · {{ stone.hs_code or '—' }}</td></tr>
+    <tr><th>Precio + envío</th><td>USD {{ stone.price_usd }} + {{ stone.shipping_usd }} = <b>{{ stone.invoice_total }}</b></td></tr>
+    <tr><th>Guía</th><td>{{ stone.tracking_number or '—' }}</td></tr>
+    <tr><th>Último escaneo</th><td>{{ stone.last_scan_desc or '—' }}{% if stone.last_scan_location %} · {{ stone.last_scan_location }}{% endif %}{% if stone.last_scan_at %} · {{ stone.last_scan_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}</td></tr>
+    <tr><th>Entrega estimada</th><td>{{ stone.estimated_delivery.strftime('%d/%m/%Y') if stone.estimated_delivery else '—' }}</td></tr>
+    <tr><th>Días en estado</th><td>{{ days_in_state(stone) }}</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Checklist del paquete</h2>
+  <ul class="check">
+    {% for label, ok in checklist %}<li class="{{ 'ok' if ok else 'bad' }}">{{ '✓' if ok else '✗' }} {{ label }}</li>{% endfor %}
+  </ul>
+  {% if art54_missing %}<p class="muted">Carta Art. 54, falta: {{ art54_missing | join(', ') }}</p>{% endif %}
+  {% if not check.ok %}<p class="muted">{{ check.reason }}</p>{% endif %}
+  {% if needs_art54 %}<p class="muted">La carta se firma bajo protesta: <b>revísala antes de enviar</b>.</p>{% endif %}
+  <div class="row" style="margin-top:.5rem">
+    <form class="inline" method="post" action="{{ url_for('imports_dashboard.action', stone_id=stone.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="rebuild">
+      <button class="btn primary" type="submit">Rearmar paquete</button></form>
+    {% if stone.status in ('AT_CUSTOMS', 'DOCS_PENDING', 'CUSTOMS_HOLD') %}
+    <form class="inline" method="post" action="{{ url_for('imports_dashboard.action', stone_id=stone.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="mark_sent">
+      <button class="btn" type="submit">Marcar como enviado</button></form>
+    {% endif %}
+    {% if stone.status == 'QC_PENDING' %}
+    <form class="inline" method="post" action="{{ url_for('imports_dashboard.action', stone_id=stone.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="qc_resolved">
+      <button class="btn" type="submit">QC confirmado en Nivoda</button></form>
+    {% endif %}
+    {% if stone.origin == 'lab_grown' and not stone.art54_requested %}
+    <form class="inline" method="post" action="{{ url_for('imports_dashboard.action', stone_id=stone.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="request_art54">
+      <button class="btn" type="submit">FedEx pidió carta Art. 54</button></form>
+    {% endif %}
+    {% if stone.action_required and stone.status not in ('AT_CUSTOMS', 'DOCS_PENDING', 'CUSTOMS_HOLD', 'QC_PENDING') %}
+    <form class="inline" method="post" action="{{ url_for('imports_dashboard.action', stone_id=stone.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="clear_request">
+      <button class="btn warn" type="submit">Ya respondí a FedEx</button></form>
+    {% endif %}
+  </div>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card">
+  <h2>Documentos</h2>
+  <table>
+    {% for d in documents %}
+    <tr><td>{{ d.kind }}</td><td><a href="{{ url_for('imports_dashboard.download', stone_id=stone.id, doc_id=d.id) }}">{{ d.filename }}</a></td><td class="muted">{{ d.source }}</td></tr>
+    {% else %}<tr><td class="muted">Sin documentos.</td></tr>{% endfor %}
+  </table>
+  <h2>Subir documento</h2>
+  <form class="stack" method="post" enctype="multipart/form-data" action="{{ url_for('imports_dashboard.upload', stone_id=stone.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="kind" required>{% for k, label in upload_kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" capture="environment" required>
+    <span class="muted">Solo para comprobante de pago:</span>
+    <input type="text" name="amount" inputmode="decimal" placeholder="Monto USD (ej. 1010.39)">
+    <input type="date" name="paid_at">
+    <input type="text" name="note" maxlength="200" placeholder="Nota (ej. saldo a favor de pedido anterior)">
+    <button class="btn primary" type="submit">Subir</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Pagos</h2>
+  <table>
+    {% for a in allocations %}
+    <tr><td>{{ a.payment.paid_at.strftime('%d/%m/%Y') if a.payment.paid_at else 's/f' }}</td><td>USD {{ a.amount_usd }}</td><td class="muted">{{ a.note or '' }}</td></tr>
+    {% else %}<tr><td class="muted">Sin pagos asignados.</td></tr>{% endfor %}
+    <tr><th>Total</th><th class="{{ 'ok' if paid_ok else 'bad' }}">USD {{ stone.paid_total }} / {{ stone.invoice_total }}</th><td></td></tr>
+  </table>
+  <h2>Factura comercial (datos de la carta)</h2>
+  <form class="stack" method="post" action="{{ url_for('imports_dashboard.commercial', stone_id=stone.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="commercial_invoice" value="{{ stone.commercial_invoice or '' }}" placeholder="NL-MX…">
+    <input type="date" name="invoice_date" value="{{ stone.invoice_date or '' }}" required>
+    <input type="text" name="commercial_value_usd" inputmode="decimal" value="{{ stone.commercial_value_usd or '' }}" placeholder="Valor USD según la factura comercial" required>
+    <span class="muted">Cópialos de la factura comercial; no se infieren.</span>
+    <button class="btn" type="submit">Guardar</button>
+  </form>
+</section>
+</div>
+
+<section class="card">
+  <h2>Línea de tiempo</h2>
+  <ul class="timeline">
+    {% for e in events %}
+    <li><span class="muted">{{ (e.occurred_at or e.created_at).strftime('%d/%m/%Y %H:%M') }} · {{ e.source }}</span><br>
+      <b>{{ e.event_type }}</b>{% if e.to_status %} → {{ status_label(e.to_status) }}{% endif %}
+      {% if e.payload and e.payload.description %} · {{ e.payload.description }}{% endif %}
+      {% if e.payload and e.payload.location %} · {{ e.payload.location }}{% endif %}
+      {% if e.payload and e.payload.text %}<div class="muted">{{ e.payload.text }}</div>{% endif %}
+      {% if e.payload and e.payload.missing %}<div class="muted">Falta: {{ e.payload.missing | join(', ') }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

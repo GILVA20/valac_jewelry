@@ -1,0 +1,10 @@
+{% extends "imports/base.html" %}
+{% block title %}Falta configuración{% endblock %}
+{% block content %}
+<h1>Falta configuración</h1>
+<div class="card">
+  <p>El dashboard de envíos necesita estas variables de entorno:</p>
+  <ul>{% for name in missing %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+  <p class="muted">Pasos en <code>BLOCKERS.md</code>. Para ver una demo local sin Supabase: <code>IMPORTS_DEMO=1</code>.</p>
+</div>
+{% endblock %}

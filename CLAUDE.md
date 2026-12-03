@@ -114,7 +114,12 @@ Si terminas todo, haz una pasada final: suite completa, `docker build` (solo si 
 
 ```
 .\venv\Scripts\python.exe -m pytest -q tests/imports
-python -m valac_imports.scripts.list_nivoda
-python -m valac_imports.scripts.backfill --dry-run --since 2026-11-01
+.\venv\Scripts\python.exe -m valac_imports.scripts.list_nivoda
+.\venv\Scripts\python.exe -m valac_imports.scripts.backfill --dry-run --since 2026-11-01   # o --source fixtures
+.\venv\Scripts\python.exe -m valac_imports.scripts.track <guía>
+.\venv\Scripts\python.exe -m valac_imports.scripts.check_supabase
+.\venv\Scripts\python.exe -m valac_imports.scripts.gmail_auth client_secret.json
+.\venv\Scripts\python.exe -m valac_imports.worker --once
+$env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py   # dashboard demo en /admin/envios
 docker build -t valac-imports .
 ```

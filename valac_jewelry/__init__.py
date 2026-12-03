@@ -166,6 +166,10 @@ def create_app():
     from .routes.anillos_compromiso import anillos_bp
     app.register_blueprint(anillos_bp)
 
+    # valac-imports: dashboard de envíos de diamantes (/admin/envios)
+    from valac_imports.web.dashboard import bp as imports_dashboard_bp
+    app.register_blueprint(imports_dashboard_bp)
+
     return app
 
 if __name__ == '__main__':

@@ -1,0 +1,34 @@
+{% extends "imports/base.html" %}
+{% block title %}Configuración{% endblock %}
+{% block content %}
+<h1>Configuración</h1>
+<section class="card">
+  <h2>Documentos fijos (bucket privado)</h2>
+  <ul class="check">
+    {% for k, label in static_kinds.items() %}<li class="{{ 'ok' if k in present else 'bad' }}">{{ '✓' if k in present else '✗' }} {{ label }}</li>{% endfor %}
+  </ul>
+  <form class="stack" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="kind">{% for k, label in static_kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+    <button class="btn primary" type="submit">Subir</button>
+  </form>
+  <p class="muted">Actualiza la CSF cada mes. Se guardan en el bucket privado <code>{{ settings.storage_bucket }}</code>.</p>
+</section>
+<section class="card">
+  <h2>Integraciones</h2>
+  <ul class="check">
+    <li class="{{ 'ok' if gmail else 'bad' }}">{{ '✓' if gmail else '✗' }} Gmail (lectura)</li>
+    <li class="{{ 'ok' if fedex else 'bad' }}">{{ '✓' if fedex else '✗' }} FedEx Track API ({{ settings.fedex_env }})</li>
+    <li class="{{ 'bad' if settings.notify_dry_run or not settings.ntfy_topic else 'ok' }}">{{ 'Alertas en dry-run (solo log)' if settings.notify_dry_run or not settings.ntfy_topic else '✓ Alertas push (ntfy)' }}</li>
+    <li class="{{ 'ok' if settings.allow_gmail_drafts else 'bad' }}">{{ '✓ Borradores en Gmail activos' if settings.allow_gmail_drafts else '✗ Borradores en Gmail desactivados (ALLOW_GMAIL_DRAFTS)' }}</li>
+  </ul>
+</section>
+<section class="card">
+  <h2>Correos a revisar</h2>
+  <table>
+    {% for p in processed_errors %}<tr><td class="muted">{{ p.processed_at.strftime('%d/%m %H:%M') if p.processed_at else '' }}</td><td>{{ p.parser }}</td><td>{{ p.error }}</td></tr>
+    {% else %}<tr><td class="muted">Sin errores de parseo.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

@@ -51,3 +51,13 @@
 - Decisiones:
   - `AT_CUSTOMS` se detecta por un scan de llegada (`AR/AF/FD/SF/PL`) **en la ciudad de la aduana** (`IMPORTS_CUSTOMS_PORT`, default Toluca), por "at destination sort facility" o por `CP` (despacho en proceso). Una llegada a Memphis no cuenta.
   - Los códigos y textos son aproximados (arquitectura §7.3). Al tener credenciales, correr `track` con guías reales y ajustar `RULES`; los scans quedan en `stone_events.payload` para afinar.
+
+## Fase 4: carta Art. 54 y borrador ✅ (PDF real sin verificar)
+
+- Hecho: `documents/art54.py` (docxtpl + firma a 29 mm + `soffice` → PDF), plantilla propia `documents/templates/carta_art54.docx` (se regenera con `scripts/make_art54_template.py`), `documents/email_draft.py` (MIME de respuesta en el hilo, con `In-Reply-To`/`References`; .zip adjunto o PDFs sueltos si pasa de 20 MB). `fedex_reply` ya estaba desde la Fase 1.
+- Tests: carta .docx del caso natural; **falla con la lista exacta si falta cualquiera de 13 campos** (no depende de LibreOffice); MIME validado; un solo borrador por .zip; sin LibreOffice → `DOCS_PENDING` con el motivo.
+- Decisiones:
+  - **La carta usa la factura comercial** (`NL-MX…`): número, fecha (`invoice_date`) y valor (`commercial_value_usd`). Fecha y valor **no se infieren** de la factura Nivoda: Gil los captura en el dashboard al revisar la factura comercial. Sin ellos, la piedra queda en `DOCS_PENDING`.
+  - La fracción se valida contra el origen (natural 7102.39.01, laboratorio 7104.91.01).
+  - El texto de la plantilla es un borrador mío: **Gil debe revisarlo o reemplazarlo por su plantilla** manteniendo los marcadores.
+  - Borradores: solo con `ALLOW_GMAIL_DRAFTS=1` (default 0). Sin eso se arma el .zip y la alerta dice "Paquete .zip listo en el dashboard".

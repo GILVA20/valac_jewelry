@@ -52,11 +52,15 @@ class PackageBuilder:
 
     def on_enter_at_customs(self, stone: dict) -> list[Event]:
         check = self.check(stone)
-        if not check.ok:
-            return [Event(S.PACKAGE_INCOMPLETE, "system", f"pkg-incomplete:{self.now().isoformat()}",
-                          self.now(), {"missing": check.missing, "action_reason": check.reason})]
-        self.build(stone)
-        return []
+        if check.ok:
+            try:
+                self.build(stone)
+                return []
+            except Exception as exc:  # noqa: BLE001 - se reporta como faltante, no se silencia
+                log.exception("build_package falló para %s", stone["nivoda_order"])
+                check = PackageCheck([f"no se pudo generar el paquete ({type(exc).__name__}: {exc})"])
+        return [Event(S.PACKAGE_INCOMPLETE, "system", f"pkg-incomplete:{self.now().isoformat()}",
+                      self.now(), {"missing": check.missing, "action_reason": check.reason})]
 
     def retry(self, stone_id: str) -> list[Event]:
         """Botón "rearmar paquete" del dashboard."""
@@ -85,7 +89,14 @@ class PackageBuilder:
             self.repo.add_event(stone["id"], "PACKAGE_BUILT", stone["status"], None, "system",
                                 f"zip:{doc['sha256']}", {"zip": name, "files": files}, self.now())
         if self.drafts is not None and not self.repo.has_event(stone["id"], "system", f"draft:{doc['sha256']}"):
-            draft_id = self.drafts.create_for_package(self.repo.get_stone(stone["id"]), name, data, files)
+            try:
+                draft_id = self.drafts.create_for_package(self.repo.get_stone(stone["id"]), name, data, files)
+            except Exception as exc:  # noqa: BLE001 - el .zip ya existe; se registra y se reintenta
+                log.exception("no se pudo crear el borrador para %s", name)
+                self.repo.add_event(stone["id"], "DRAFT_FAILED", stone["status"], None, "system",
+                                    f"draft-failed:{self.now().isoformat()}",
+                                    {"zip": name, "error": f"{type(exc).__name__}: {exc}"[:300]}, self.now())
+                draft_id = None
             if draft_id:
                 self.repo.add_event(stone["id"], "DRAFT_CREATED", stone["status"], None, "system",
                                     f"draft:{doc['sha256']}", {"draft_id": draft_id, "zip": name}, self.now())

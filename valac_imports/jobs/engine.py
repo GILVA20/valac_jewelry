@@ -162,8 +162,10 @@ class Engine:
             for follow in self.on_enter_at_customs(stone):
                 stone = self.transition(self.repo.get_stone(stone["id"]), follow)
             if stone["status"] == S.AT_CUSTOMS:
-                self.alerts.alert(stone["id"], "at_customs",
-                                  f"{label} llegó a {stone.get('customs_port') or 'aduana'}. Borrador listo en Gmail.")
+                port = stone.get("customs_port") or "aduana"
+                has_draft = any(e["event_type"] == "DRAFT_CREATED" for e in self.repo.list_events(stone["id"]))
+                tail = "Borrador listo en Gmail." if has_draft else "Paquete .zip listo en el dashboard."
+                self.alerts.alert(stone["id"], "at_customs", f"{label} llegó a {port}. {tail}")
         elif state == S.AT_CUSTOMS:
             self.alerts.alert(stone["id"], "at_customs", f"{label} llegó a aduana. Enviar documentos a FedEx.")
         elif state == S.DOCS_PENDING:

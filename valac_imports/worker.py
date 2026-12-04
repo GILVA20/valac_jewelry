@@ -72,7 +72,7 @@ def build_scheduler(rt):
     sched = BlockingScheduler(timezone=tz, job_defaults={"max_instances": 1, "coalesce": True,
                                                          "misfire_grace_time": 300})
     sched.add_job(_safe(job_poll_gmail, rt), "cron", minute="*/10", hour="6-23", id="poll_gmail")
-    sched.add_job(_safe(job_poll_fedex, rt), "interval", minutes=30, id="poll_fedex")
+    sched.add_job(_safe(job_poll_fedex, rt), "interval", minutes=10, id="poll_fedex")  # is_due decide por piedra
     sched.add_job(_safe(job_build_pending, rt), "interval", hours=1, id="build_package")
     sched.add_job(_safe(job_daily_digest, rt), "cron", hour=8, minute=30, id="daily_digest")
     return sched

@@ -8,7 +8,10 @@
 {% for w in stone.warnings or [] %}<p class="muted">⚠ {{ w }}</p>{% endfor %}
 
 <div class="row">
-  {% if tracking_url %}<a class="btn" href="{{ tracking_url }}" target="_blank" rel="noopener noreferrer">Rastreo FedEx</a>{% endif %}
+  {% if tracking_url %}<a class="btn" href="{{ tracking_url }}" target="_blank" rel="noopener noreferrer">Rastreo FedEx</a>
+  <form class="inline" method="post" action="{{ url_for('imports_dashboard.action', stone_id=stone.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="refresh_fedex">
+    <button class="btn" type="submit">↻ Actualizar rastreo</button></form>{% endif %}
   {% if gmail_url %}<a class="btn" href="{{ gmail_url }}" target="_blank" rel="noopener noreferrer">Hilo en Gmail</a>{% endif %}
   {% if cert_url %}<a class="btn" href="{{ cert_url }}" target="_blank" rel="noopener noreferrer">Verificar certificado</a>{% endif %}
   <a class="btn" href="https://app.nivoda.com" target="_blank" rel="noopener noreferrer">Nivoda</a>
@@ -24,7 +27,7 @@
     <tr><th>Factura comercial</th><td>{{ stone.commercial_invoice or '—' }}{% if stone.invoice_date %} · {{ stone.invoice_date }}{% endif %}{% if stone.commercial_value_usd %} · USD {{ stone.commercial_value_usd }}{% endif %}{% if stone.country_origin %} · origen {{ stone.country_origin }}{% endif %}</td></tr>
     <tr><th>Origen / fracción</th><td>{{ stone.origin or 'sin confirmar' }} · {{ stone.hs_code or '—' }}</td></tr>
     <tr><th>Precio + envío</th><td>USD {{ stone.price_usd }} + {{ stone.shipping_usd }} = <b>{{ stone.invoice_total }}</b></td></tr>
-    <tr><th>Guía</th><td>{{ stone.tracking_number or '—' }}</td></tr>
+    <tr><th>Guía</th><td>{% if tracking_url %}<a href="{{ tracking_url }}" target="_blank" rel="noopener noreferrer">{{ stone.tracking_number }} ↗</a>{% else %}—{% endif %}</td></tr>
     <tr><th>Último escaneo</th><td>{{ stone.last_scan_desc or '—' }}{% if stone.last_scan_location %} · {{ stone.last_scan_location }}{% endif %}{% if stone.last_scan_at %} · {{ stone.last_scan_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}</td></tr>
     <tr><th>Entrega estimada</th><td>{{ stone.estimated_delivery.strftime('%d/%m/%Y') if stone.estimated_delivery else '—' }}</td></tr>
     <tr><th>Días en estado</th><td>{{ days_in_state(stone) }}</td></tr>
@@ -113,9 +116,9 @@
   <h2>Línea de tiempo</h2>
   <ul class="timeline">
     {% for e in events %}
-    <li><span class="muted">{{ (e.occurred_at or e.created_at).strftime('%d/%m/%Y %H:%M') }} · {{ e.source }}</span><br>
-      <b>{{ e.event_type }}</b>{% if e.to_status %} → {{ status_label(e.to_status) }}{% endif %}
-      {% if e.payload and e.payload.description %} · {{ e.payload.description }}{% endif %}
+    <li><span class="muted">{{ (e.occurred_at or e.created_at).strftime('%d/%m/%Y %H:%M') }} · {{ 'FedEx' if e.source == 'fedex_api' else e.source }}</span><br>
+      {% if e.source == 'fedex_api' and e.payload and e.payload.description %}<b>{{ e.payload.description }}</b>{% if e.payload.exception %} — {{ e.payload.exception }}{% endif %}{% else %}<b>{{ e.event_type }}</b>{% endif %}{% if e.to_status %} → {{ status_label(e.to_status) }}{% endif %}
+      {% if e.source != 'fedex_api' and e.payload and e.payload.description %} · {{ e.payload.description }}{% endif %}
       {% if e.payload and e.payload.location %} · {{ e.payload.location }}{% endif %}
       {% if e.payload and e.payload.text %}<div class="muted">{{ e.payload.text }}</div>{% endif %}
       {% if e.payload and e.payload.missing %}<div class="muted">Falta: {{ e.payload.missing | join(', ') }}</div>{% endif %}

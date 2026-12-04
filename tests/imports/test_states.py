@@ -36,7 +36,7 @@ def test_valid_transitions(current, event, expected):
     (S.RELEASED, S.FX_AT_CUSTOMS),
     (S.DELIVERED, S.FX_OUT_FOR_DELIVERY),
     (S.DOCS_SENT, S.FX_AT_CUSTOMS),
-    (S.RELEASED, S.FX_CUSTOMS_HOLD),      # hold solo antes de liberar
+    (S.OUT_FOR_DELIVERY, S.FX_CUSTOMS_HOLD),  # hold solo hasta liberar en definitiva
     (S.ORDERED, S.FX_IN_TRANSIT),         # FedEx no aplica sin envío
     (S.SHIPPED, S.DOCS_SENT_EVT),         # no hay docs antes de aduana
     (S.CUSTOMS_HOLD, S.FX_AT_CUSTOMS),

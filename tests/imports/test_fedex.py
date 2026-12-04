@@ -132,7 +132,9 @@ def test_poll_frequency(engine):
     now = _now(0)
     assert is_due(stone, now)
     assert not is_due({**stone, "fedex_polled_at": now - timedelta(hours=1)}, now)
-    assert is_due({**stone, "status": S.AT_CUSTOMS, "fedex_polled_at": now - timedelta(minutes=31)}, now)
+    assert is_due({**stone, "status": S.AT_CUSTOMS, "fedex_polled_at": now - timedelta(minutes=21)}, now)
+    assert not is_due({**stone, "status": S.AT_CUSTOMS, "fedex_polled_at": now - timedelta(minutes=10)}, now)
+    assert is_due({**stone, "status": S.RELEASED, "fedex_polled_at": now - timedelta(minutes=21)}, now)
     assert not is_due({**stone, "status": S.DELIVERED}, now)
 
 
@@ -177,3 +179,135 @@ def test_fedex_client_caches_token_and_batches_by_30():
     track_call = session.posts[1][1]
     assert track_call["json"]["includeDetailedScans"] is True
     assert track_call["headers"]["Authorization"] == "Bearer tok"
+
+
+# Rastreo real de la guía 385056996446 (fedex.com, 18–24 nov 2026).
+REAL_385056996446 = [
+    ("2026-11-18T08:20:00-06:00", "OC", "Shipment information sent to FedEx", "", "NL"),
+    ("2026-11-18T16:45:00-06:00", "PU", "Picked up", "SCHIPHOL", "NL"),
+    ("2026-11-18T17:49:00-06:00", "CC", "International shipment release - Export", "SCHIPHOL", "NL"),
+    ("2026-11-18T18:55:00-06:00", "DP", "Left FedEx origin facility", "SCHIPHOL", "NL"),
+    ("2026-11-19T00:15:00-06:00", "AR", "Arrived at FedEx hub", "GRACE-HOLLOGNE", "BE"),
+    ("2026-11-19T07:51:00-06:00", "AR", "Arrived at FedEx hub", "MEMPHIS", "US"),
+    ("2026-11-20T07:26:00-06:00", "AR", "At destination sort facility", "TOLUCA", "MX"),
+    ("2026-11-20T09:10:00-06:00", "IT", "On the way Package available for clearance", "TOLUCA", "MX"),
+    ("2026-11-20T09:15:00-06:00", "CC", "International shipment release - Import", "TOLUCA", "MX"),
+    ("2026-11-21T11:04:00-06:00", "CD", "Clearance delay - Import", "TOLUCA", "MX"),
+    ("2026-11-23T19:11:00-06:00", "CC", "International shipment release - Import", "TOLUCA", "MX"),
+    ("2026-11-23T23:45:00-06:00", "AR", "Arrived at FedEx hub", "CUAUTITLAN IZCALLI", "MX"),
+    ("2026-11-24T09:53:00-06:00", "AR", "At local FedEx facility", "MINERAL DE LA REFORMA", "MX"),
+    ("2026-11-24T10:01:00-06:00", "OD", "On FedEx vehicle for delivery", "MINERAL DE LA REFORMA", "MX"),
+    ("2026-11-24T13:20:00-06:00", "DL", "Delivered", "PROG D OBREGON CTRO PROG D OBREGON", "MX"),
+]
+
+
+def test_real_trace_release_then_delay_then_delivered_with_alerts():
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    stone = eng.repo.create_stone({"nivoda_order": "NIV-2611-15430711-1", "status": S.SHIPPED,
+                                   "tracking_number": "385056996446", "customs_port": "Toluca"})
+    fx = FakeFedex()
+    fx.payload = track_payload(REAL_385056996446[:9], tracking="385056996446")   # hasta el 1er release
+    poll_fedex(eng, fx, _now(0))
+    assert eng.repo.get_stone(stone["id"])["status"] == S.RELEASED
+    fx.payload = track_payload(REAL_385056996446, tracking="385056996446")
+    poll_fedex(eng, fx, _now(1))
+    after = eng.repo.get_stone(stone["id"])
+    assert after["status"] == S.DELIVERED and after["last_scan_desc"] == "Delivered"
+    path = [e["to_status"] for e in eng.repo.list_events(stone["id"]) if e["to_status"]]
+    assert path == [S.IN_TRANSIT, S.AT_CUSTOMS, S.RELEASED, S.CUSTOMS_HOLD, S.RELEASED,
+                    S.OUT_FOR_DELIVERY, S.DELIVERED]
+    msgs = [m for _, _, m in eng.alerts.sent]
+    assert any("liberado de aduana" in m for m in msgs)
+    assert any("salió a reparto" in m for m in msgs)
+    assert any("entregado" in m for m in msgs)
+
+
+
+SUB = {"PU": "InTransit_PickedUp", "OD": "OutForDelivery_Other", "DL": "Delivered_Other"}
+
+
+def item_17track(scans, tracking="385056996446"):
+    """Elemento de data.accepted de 17TRACK gettrackinfo: textos de FedEx, sin códigos de evento."""
+    events = [{"time_iso": d, "time_utc": None, "description": desc, "location": f"{city}, {cc}",
+               "stage": None, "sub_status": SUB.get(c, "InTransit_Other"),
+               "address": {"country": cc, "state": None, "city": city or None}}
+              for d, c, desc, city, cc in reversed(scans)]
+    return {"number": tracking, "carrier": 100003, "track_info": {
+        "latest_event": {"description": scans[-1][2]},
+        "time_metrics": {"estimated_delivery_date": {"from": None, "to": "2026-11-25T21:00:00-06:00"}},
+        "tracking": {"providers": [{"provider": {"key": 100003, "name": "Fedex"}, "events": events}]}}}
+
+
+class Fake17Session:
+    """gettrackinfo: guía sin registrar la primera vez; ya con datos después."""
+
+    def __init__(self, scans):
+        self.scans, self.registered, self.posts = scans, set(), []
+
+    def post(self, url, **kw):
+        self.posts.append((url, kw))
+        numbers = [x["number"] for x in kw["json"]]
+        if url.endswith("/register"):
+            self.registered.update(numbers)
+            return FakeResp(200, {"code": 0, "data": {"accepted": [{"number": n, "carrier": 100003} for n in numbers],
+                                                      "rejected": []}})
+        accepted = [item_17track(self.scans, n) for n in numbers if n in self.registered]
+        rejected = [{"number": n, "error": {"code": -18019902, "message": "not registered"}}
+                    for n in numbers if n not in self.registered]
+        return FakeResp(200, {"code": 0, "data": {"accepted": accepted, "rejected": rejected}})
+
+
+def test_17track_registers_once_then_reaches_delivered_with_real_trace():
+    from valac_imports.integrations.track17 import Track17Client
+
+    session = Fake17Session(REAL_385056996446)
+    client = Track17Client("tok", session=session)
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    stone = eng.repo.create_stone({"nivoda_order": "NIV-2611-15430711-1", "status": S.SHIPPED,
+                                   "tracking_number": "385056996446", "customs_port": "Toluca"})
+    poll_fedex(eng, client, _now(0))  # registra la guía; aún sin escaneos
+    assert eng.repo.get_stone(stone["id"])["status"] == S.SHIPPED
+    poll_fedex(eng, client, _now(1))
+    after = eng.repo.get_stone(stone["id"])
+    assert after["status"] == S.DELIVERED
+    assert after["last_scan_at"] == datetime.fromisoformat("2026-11-24T13:20:00-06:00")
+    path = [e["to_status"] for e in eng.repo.list_events(stone["id"]) if e["to_status"]]
+    assert path == [S.IN_TRANSIT, S.AT_CUSTOMS, S.RELEASED, S.CUSTOMS_HOLD, S.RELEASED,
+                    S.OUT_FOR_DELIVERY, S.DELIVERED]
+    urls = [u.rsplit("/", 1)[1] for u, _ in session.posts]
+    assert urls == ["gettrackinfo", "register", "gettrackinfo"]
+    url, kw = session.posts[1]
+    assert kw["json"] == [{"number": "385056996446", "carrier": 100003}] and kw["headers"]["17token"] == "tok"
+
+
+def test_17track_errors_are_reported_not_invented():
+    from valac_imports.integrations.fedex_client import FedexError
+    from valac_imports.integrations.track17 import Track17Client
+
+    class S17:
+        def __init__(self, resp):
+            self.resp = resp
+
+        def post(self, url, **kw):
+            return self.resp
+
+    bad = FakeResp(200, {"code": 0, "data": {"accepted": [], "rejected": [
+        {"number": "1", "error": {"code": -18019908, "message": "Your quotas have ran out."}}]}})
+    info = Track17Client("tok", session=S17(bad)).track(["1"])["1"]
+    assert "-18019908" in info.error and info.scans == []
+    with pytest.raises(FedexError, match="HTTP 401"):
+        Track17Client("tok", session=S17(FakeResp(401, {}))).track(["1"])
+
+
+def test_tracker_selection(monkeypatch):
+    from valac_imports.config import MissingConfigError, load_settings, make_tracker
+    from valac_imports.integrations.track17 import Track17Client
+
+    with pytest.raises(MissingConfigError, match="TRACK17_TOKEN"):
+        make_tracker(load_settings())
+    monkeypatch.setenv("TRACK17_TOKEN", "tok")
+    assert isinstance(make_tracker(load_settings()), Track17Client)
+    monkeypatch.setenv("FEDEX_TRACKER", "api")
+    monkeypatch.setenv("FEDEX_API_KEY", "k")
+    monkeypatch.setenv("FEDEX_SECRET_KEY", "s")
+    assert isinstance(make_tracker(load_settings()), FedexClient)

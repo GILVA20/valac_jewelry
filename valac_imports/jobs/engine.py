@@ -18,6 +18,13 @@ from valac_imports.parsers.base import NotSupportedYet, ParseError, find_parser
 
 log = logging.getLogger(__name__)
 
+# Avisos informativos (sin acción) al cambiar de estado por el rastreo.
+TRACKING_NEWS = {
+    S.RELEASED: "liberado de aduana",
+    S.OUT_FOR_DELIVERY: "salió a reparto, llega hoy",
+    S.DELIVERED: "entregado",
+}
+
 
 class StoneNotFound(Exception):
     pass
@@ -218,6 +225,9 @@ class Engine:
             self.alerts.alert(stone["id"], "customs_hold", f"{label}: FedEx retuvo el envío en aduana.")
         elif state == S.QC_PENDING:
             self.alerts.alert(stone["id"], "qc", f"Nivoda pide confirmar control de calidad de {stone.get('cert_number')}.")
+        elif state in TRACKING_NEWS:
+            where = f" ({stone['last_scan_location']})" if stone.get("last_scan_location") else ""
+            self.alerts.alert(stone["id"], state.lower(), f"{label}: {TRACKING_NEWS[state]}{where}.")
         return stone
 
     @staticmethod

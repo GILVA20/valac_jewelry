@@ -197,7 +197,7 @@ def test_parse_commercial_invoice_natural_and_wrapped_lab():
     ci = parse_commercial_invoice("\n".join(CI_LINES))
     assert (ci["number"], ci["invoice_date"], ci["value"], ci["country"], ci["hs_code"], ci["carat"]) == (
         "NL-MX26112602253", date(2026, 11, 26), Decimal("1164.50"), "IN", "71023910", Decimal("0.80"))
-    lab = parse_commercial_invoice("\n".join(CI_LAB_LINES))
+    lab = parse_commercial_invoice("\n".join(CI_LAB_LINES + CI_LAB_LINES[:3]))  # página duplicada
     assert (lab["number"], lab["value"], lab["hs_code"], lab["carat"]) == (
         "NL-MX26113002616", Decimal("158.70"), "7104910000", Decimal("1.60"))
     assert parse_commercial_invoice("Factura fiscal NL-306195041") is None

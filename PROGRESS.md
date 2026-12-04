@@ -28,7 +28,7 @@ $env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py                
 - **Dónde vive:** el repo es la app Flask de VALAC → paquete autocontenido `valac_imports/`. Fuera de él solo cambia: registro del blueprint en `valac_jewelry/__init__.py`, `requirements.txt`, `Procfile` (`worker`), `.gitignore` y `migrations/010_imports_schema.sql`.
 - **Branch:** `fecture/CreateDiamondTracker` (decisión de Gil), solo commits locales.
 - **Arnés:** agente de VS Code (no Claude Code).
-- **Seguimiento FedEx:** FedEx no manda correos de rastreo, así que la fuente es la **FedEx Track API** (los mismos datos que fedex.com), no scraping de la página (protección anti-bot y términos de uso). `stones` guarda `last_scan_desc`, `last_scan_location`, `last_scan_at` y `estimated_delivery` para mostrar dónde va cada guía.
+- **Seguimiento FedEx:** FedEx no manda correos de rastreo. La Track API oficial exige un número de cuenta de envío FedEx (Gil no tiene) y fedex.com bloquea navegadores automatizados (Akamai → falso "can't find that tracking number"; probado con Playwright y Chrome real). Por eso, por defecto (`FEDEX_TRACKER=17track`), `integrations/track17.py` usa la API de 17TRACK (carrier FedEx = 100003): registra cada guía una vez y lee sus eventos, que traen el texto original de FedEx, así que `fedex_rules` aplica igual. 17TRACK refresca cada 6–12 h (aceptado por Gil); el poll local lee cada 20 min de la aduana a la entrega (2 h antes) sin gastar cupo. `FEDEX_TRACKER=api` vuelve a la API oficial sin cambiar nada más. `stones` guarda `last_scan_desc`, `last_scan_location`, `last_scan_at` y `estimated_delivery` para mostrar dónde va cada guía.
 
 ## Fase -1: auditoría ✅
 

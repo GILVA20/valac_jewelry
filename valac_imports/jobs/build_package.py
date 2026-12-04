@@ -2,6 +2,8 @@
 
 Idempotente: el .zip es determinista (mismo contenido → mismo sha256 → no se
 duplica en documents) y el borrador se crea una sola vez por sha del .zip.
+La carta Art. 54 se reutiliza mientras su contenido (huella) no cambie: el PDF
+lleva fecha de creación y regenerarla cambiaría el sha del .zip.
 """
 from __future__ import annotations
 
@@ -77,10 +79,7 @@ class PackageBuilder:
         return []
 
     def build(self, stone: dict) -> dict:
-        art54_pdf = None
-        if needs_art54(stone):
-            art54_pdf = self.art54.render_pdf(stone)
-            self.docs.store(stone, "art54_letter", "Carta_Art54.pdf", art54_pdf, "generated")
+        art54_pdf = self._art54_letter(stone) if needs_art54(stone) else None
         name, data, files = build_zip(stone, self.repo.list_documents(stone["id"]),
                                       self.repo.list_allocations(stone["id"]), self.storage,
                                       self.importer_name or "", art54_pdf)
@@ -101,3 +100,20 @@ class PackageBuilder:
                 self.repo.add_event(stone["id"], "DRAFT_CREATED", stone["status"], None, "system",
                                     f"draft:{doc['sha256']}", {"draft_id": draft_id, "zip": name}, self.now())
         return doc
+
+    def _art54_letter(self, stone: dict) -> bytes:
+        fingerprint = getattr(self.art54, "fingerprint", None)
+        ref = f"art54:{fingerprint(stone)}" if fingerprint else None
+        if ref:
+            sha = next((e["payload"].get("sha256") for e in self.repo.list_events(stone["id"])
+                        if e["source"] == "system" and e["ref_id"] == ref), None)
+            doc = next((d for d in self.repo.list_documents(stone["id"])
+                        if d["kind"] == "art54_letter" and d["sha256"] == sha), None) if sha else None
+            if doc and self.storage.exists(doc["storage_path"]):
+                return self.storage.get(doc["storage_path"])
+        pdf = self.art54.render_pdf(stone)
+        doc, _ = self.docs.store(stone, "art54_letter", "Carta_Art54.pdf", pdf, "generated")
+        if ref:
+            self.repo.add_event(stone["id"], "ART54_RENDERED", stone["status"], None, "system", ref,
+                                {"sha256": doc["sha256"]}, self.now())
+        return pdf

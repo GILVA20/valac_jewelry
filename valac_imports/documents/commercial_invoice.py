@@ -45,7 +45,9 @@ def parse_commercial_invoice(text: str) -> dict | None:
     """Campos de una factura comercial; None si el texto no es una. Una sola partida por guía."""
     if not is_commercial_invoice(text):
         return None
-    items = list(ITEM_RE.finditer(text))
+    # FedEx manda a veces la misma página dos veces: partidas idénticas (fracción, país, valor) cuentan como una.
+    unique = {(m.group("hs"), m.group("country"), m.group("total")): m for m in ITEM_RE.finditer(text)}
+    items = list(unique.values())
     if len(items) != 1:
         raise ParseError(f"factura comercial con {len(items)} partidas: revisar a mano")
     m = items[0]

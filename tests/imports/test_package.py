@@ -37,12 +37,17 @@ def dummy_jpg() -> bytes:
 class FakeArt54:
     def __init__(self, missing=None):
         self.missing = missing or []
+        self.renders = 0
 
     def missing_fields(self, stone):
         return list(self.missing)
 
     def render_pdf(self, stone):
-        return dummy_pdf("carta")
+        self.renders += 1  # como el PDF real (fecha de creación): bytes distintos en cada render
+        return dummy_pdf(f"carta {self.renders}")
+
+    def fingerprint(self, stone):
+        return "fake-carta"
 
 
 class World:

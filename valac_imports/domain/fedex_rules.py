@@ -39,13 +39,16 @@ def _re(p: str) -> re.Pattern:
 RULES: tuple[Rule, ...] = (
     Rule(S.FX_DELIVERED, frozenset({"DL"}), _re(r"\bdelivered\b|\bentregado\b")),
     Rule(S.FX_OUT_FOR_DELIVERY, frozenset({"OD"}), _re(r"on fedex vehicle for delivery|out for delivery|en (el )?vehiculo .*entrega")),
+    # "International shipment release - Export" (sale del país de origen) usa el mismo código CC: no es liberación.
+    Rule(S.FX_IN_TRANSIT, pattern=_re(r"release[\s\-–—]*export|liberacion .*exportacion")),
     Rule(S.FX_CUSTOMS_HOLD, frozenset({"CD"}),
          _re(r"clearance delay|import pending|importer id|retraso en (la )?(liberacion|despacho)|"
              r"pendiente de importacion|se requiere .*importador|held .*customs|retenido")),
     Rule(S.FX_RELEASED, frozenset({"CC"}),
          _re(r"international shipment release[\s\-–—]*import\b(?![\s\-–—]*pending)|\breleased\b|liberado|"
              r"liberacion internacional .*importacion")),
-    Rule(S.FX_AT_CUSTOMS, frozenset({"CP"}), _re(r"clearance in progress|despacho en proceso")),
+    Rule(S.FX_AT_CUSTOMS, frozenset({"CP"}), _re(r"clearance in progress|despacho en proceso|"
+                                                 r"available for clearance|disponible para (?:el )?despacho")),
     # Texto que Nivoda reenvía en "Actualización de envío" (dic 2026).
     Rule(S.FX_AT_CUSTOMS, pattern=_re(r"awaiting (?:customs )?clearance|arrived at the destination|"
                                       r"en espera de(?:l)? despacho")),
@@ -53,7 +56,7 @@ RULES: tuple[Rule, ...] = (
          _re(r"arrived at|at destination sort facility|llego a|en instalaciones"), at_customs_city=True),
     Rule(S.FX_AT_CUSTOMS, pattern=_re(r"at destination sort facility")),
     Rule(S.FX_IN_TRANSIT, frozenset({"PU", "DP", "IT", "AR", "AF", "LO", "PL", "PF", "EA", "OF", "SF", "AA", "IX"}),
-         _re(r"picked up|left fedex|departed|in transit|arrived at|en transito|recolectado|salio")),
+         _re(r"picked up|left fedex|departed|in transit|on the way|arrived at|en transito|en camino|recolectado|salio")),
 )
 
 

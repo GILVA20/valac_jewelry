@@ -74,9 +74,9 @@ def build_runtime(settings: Settings | None = None) -> Runtime:
     except MissingConfigError as exc:
         log.warning("Gmail deshabilitado: %s", exc)
     try:
-        from valac_imports.integrations.fedex_client import FedexClient
+        from valac_imports.config import make_tracker
 
-        fedex = FedexClient.from_settings(settings)
+        fedex = make_tracker(settings)
     except MissingConfigError as exc:
         log.warning("FedEx deshabilitado: %s", exc)
     return _assemble(settings, repo, storage, Notifier(settings, repo), gmail=gmail, fedex=fedex)

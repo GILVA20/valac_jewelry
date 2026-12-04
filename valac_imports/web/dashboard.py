@@ -19,7 +19,9 @@ from flask_login import current_user, login_required
 from valac_imports.config import MissingConfigError
 from valac_imports.domain import states as S
 from valac_imports.domain.models import Event, to_decimal
-from valac_imports.domain.rules import REQUIRED_STATIC, REQUIRED_STONE_DOCS, describe, needs_art54
+from valac_imports.domain.rules import (
+    REQUIRED_STATIC, REQUIRED_STONE_DOCS, describe, fedex_tracking_url, needs_art54,
+)
 from valac_imports.documents.intake import static_present
 from valac_imports.jobs.engine import days_in_state
 
@@ -166,7 +168,7 @@ def _parse_date(raw: str | None, required: bool = True) -> date | None:
 
 
 def tracking_url(tracking: str | None) -> str | None:
-    return f"https://www.fedex.com/fedextrack/?trknbr={tracking}" if tracking else None
+    return fedex_tracking_url(tracking)
 
 
 def cert_url(stone: dict) -> str | None:
@@ -314,6 +316,23 @@ def action(stone_id: str):
             stone = rt.engine.transition(rt.repo.get_stone(stone_id), ev)
     elif what == "request_art54":
         rt.repo.update_stone(stone_id, {"art54_requested": True})
+    elif what == "refresh_fedex":
+        if rt.fedex is None:
+            flash("Rastreo FedEx deshabilitado: falta TRACK17_TOKEN (o las llaves si FEDEX_TRACKER=api); ver BLOCKERS.md", "error")
+            return redirect(url_for(".detail", stone_id=stone_id))
+        if not stone.get("tracking_number"):
+            flash("La piedra aún no tiene guía FedEx", "error")
+            return redirect(url_for(".detail", stone_id=stone_id))
+        from valac_imports.integrations.fedex_client import FedexError
+        from valac_imports.jobs.poll_fedex import apply_track_info
+
+        try:
+            info = rt.fedex.track([stone["tracking_number"]]).get(stone["tracking_number"])
+        except FedexError as exc:
+            flash(f"FedEx no respondió: {exc}", "error")
+            return redirect(url_for(".detail", stone_id=stone_id))
+        if info is not None:
+            apply_track_info(rt.engine, stone, info, _now())
     elif what == "clear_request":
         if stone["status"] not in S.ACTION_STATES:
             rt.repo.update_stone(stone_id, {"action_required": False, "action_reason": None})

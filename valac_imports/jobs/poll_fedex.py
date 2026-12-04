@@ -1,6 +1,7 @@
 """poll_fedex: consulta la Track API para guías activas y alimenta el engine.
 
-Frecuencia por piedra: cada 2 h; cada 30 min en AT_CUSTOMS/DOCS_*/CUSTOMS_HOLD.
+Frecuencia por piedra: cada 2 h; cada 20 min de la aduana a la entrega
+(AT_CUSTOMS, DOCS_*, CUSTOMS_HOLD, RELEASED, OUT_FOR_DELIVERY).
 Cada scan se registra una sola vez (ref_id = guía:fecha:código). Los scans
 tardíos que no avanzan quedan registrados sin cambiar el estado.
 """
@@ -18,7 +19,7 @@ from valac_imports.jobs.engine import Engine
 log = logging.getLogger(__name__)
 
 SLOW = timedelta(hours=2)
-FAST = timedelta(minutes=30)
+FAST = timedelta(minutes=20)
 
 
 def is_due(stone: dict, now: datetime) -> bool:

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from valac_imports.config import Settings
+from valac_imports.domain.rules import fedex_tracking_url
 from valac_imports.integrations.repository import Repository
 
 log = logging.getLogger(__name__)
@@ -37,8 +38,26 @@ class Notifier:
             log.info("[notify dry-run] %s: %s", title, message)
         else:
             url = f"{self.settings.ntfy_server.rstrip('/')}/{self.settings.ntfy_topic}"
-            resp = self.session.post(url, data=message.encode("utf-8"), timeout=10,
-                                     headers={"Title": title.encode("utf-8"), "Priority": priority})
+            headers = {"Title": title.encode("utf-8"), "Priority": priority, **self.link_headers(stone_id)}
+            resp = self.session.post(url, data=message.encode("utf-8"), timeout=10, headers=headers)
             resp.raise_for_status()
         self.repo.record_alert(stone_id, reason, message, channels, self.dry_run, now)
         return True
+
+    def link_headers(self, stone_id: str | None) -> dict:
+        """Tocar la notificación abre el rastreo de FedEx; botón extra al dashboard si hay URL pública."""
+        if not stone_id:
+            return {}
+        stone = self.repo.get_stone(stone_id) or {}
+        fedex = fedex_tracking_url(stone.get("tracking_number"))
+        actions = []
+        if fedex:
+            actions.append(f"view, Ver en FedEx, {fedex}")
+        if self.settings.public_url:
+            actions.append(f"view, Abrir en VALAC, {self.settings.public_url.rstrip('/')}/admin/envios/{stone_id}")
+        headers = {}
+        if fedex or actions:
+            headers["Click"] = fedex or actions[0].split(", ", 2)[2]
+        if actions:
+            headers["Actions"] = "; ".join(actions)
+        return headers

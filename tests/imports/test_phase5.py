@@ -293,3 +293,22 @@ def test_worker_without_supabase_exits_clearly(capsys):
 
     assert worker.main(["--once"]) == 2
     assert "SUPABASE_SERVICE_ROLE_KEY" in capsys.readouterr().err
+
+
+def test_notification_opens_fedex_tracking_and_dashboard(monkeypatch):
+    monkeypatch.setenv("NTFY_TOPIC", "valac-test-topic")
+    monkeypatch.setenv("NOTIFY_DRY_RUN", "0")
+    monkeypatch.setenv("IMPORTS_PUBLIC_URL", "https://www.valacjoyas.com/")
+    repo = InMemoryRepo()
+    stone = repo.create_stone({"nivoda_order": "NIV-1", "tracking_number": "385866802913"})
+    session = FakeSession()
+    Notifier(load_settings(), repo, session).alert(stone["id"], "at_customs", "llegó a Toluca")
+    headers = session.posts[0][1]["headers"]
+    assert headers["Click"] == "https://www.fedex.com/fedextrack/?trknbr=385866802913"
+    assert headers["Actions"] == ("view, Ver en FedEx, https://www.fedex.com/fedextrack/?trknbr=385866802913; "
+                                  f"view, Abrir en VALAC, https://www.valacjoyas.com/admin/envios/{stone['id']}")
+
+
+def test_detail_guia_links_to_fedex(client, demo):
+    html = client.get(f"/admin/envios/{_id(demo, '385527340823')}").get_data(as_text=True)
+    assert 'href="https://www.fedex.com/fedextrack/?trknbr=385527340823"' in html

@@ -23,6 +23,15 @@ class FedexError(RuntimeError):
     pass
 
 
+def _error_detail(resp) -> str:
+    """Código y mensaje de error de FedEx (p. ej. FORBIDDEN.ERROR); nunca incluye credenciales."""
+    try:
+        errors = resp.json().get("errors") or []
+    except ValueError:
+        return ""
+    return "; ".join(f"{e.get('code', '')}: {e.get('message', '')}"[:200] for e in errors[:2])
+
+
 @dataclass(frozen=True)
 class Scan:
     tracking: str
@@ -120,7 +129,7 @@ class FedexClient:
         resp = self.session.post(f"{self.base}/oauth/token", timeout=20, data={
             "grant_type": "client_credentials", "client_id": self._key, "client_secret": self._secret})
         if resp.status_code != 200:
-            raise FedexError(f"OAuth FedEx falló: HTTP {resp.status_code}")
+            raise FedexError(f"OAuth FedEx falló: HTTP {resp.status_code} {_error_detail(resp)}".rstrip())
         body = resp.json()
         self._token = body["access_token"]
         self._expires = self._clock() + int(body.get("expires_in", 3600))
@@ -134,11 +143,11 @@ class FedexClient:
                     "trackingInfo": [{"trackingNumberInfo": {"trackingNumber": n}} for n in batch]}
             resp = self.session.post(f"{self.base}/track/v1/trackingnumbers", json=body, timeout=30,
                                      headers={"Authorization": f"Bearer {self.token()}",
-                                              "X-locale": "es_MX", "Content-Type": "application/json"})
+                                              "X-locale": "en_US", "Content-Type": "application/json"})
             if resp.status_code == 401:
                 self._token = None
                 raise FedexError("FedEx devolvió 401 (token inválido)")
             if resp.status_code != 200:
-                raise FedexError(f"Track API: HTTP {resp.status_code}")
+                raise FedexError(f"Track API: HTTP {resp.status_code} {_error_detail(resp)}".rstrip())
             out.update(parse_track_response(resp.json()))
         return out

@@ -10,7 +10,9 @@ explícitamente con la lista; nunca pone valores por defecto.
 """
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -253,3 +255,10 @@ class Art54Generator:
 
     def render_pdf(self, stone: dict) -> bytes:
         return self.converter(self.render_docx(stone))
+
+    def fingerprint(self, stone: dict) -> str:
+        """Huella del contenido de la carta: el PDF lleva fecha de creación, así que el builder
+        reutiliza la carta ya generada si la huella no cambió (mismo .zip, sin borradores repetidos)."""
+        sig = self.signature() or b""
+        raw = json.dumps(self.context(stone), sort_keys=True, default=str).encode() + hashlib.sha256(sig).digest()
+        return hashlib.sha256(raw).hexdigest()[:32]

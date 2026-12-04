@@ -51,6 +51,9 @@ class Settings:
     simplified_limit_usd: str | None
     fedex_reply_to: str
     timezone: str
+    public_url: str | None = None  # p. ej. https://www.valacjoyas.com (botón "Abrir en VALAC" en alertas)
+    fedex_tracker: str = "17track"  # 17track = 17TRACK API (sin cuenta FedEx); api = Track API oficial de FedEx
+    track17_token: str | None = None
     local_storage_dir: Path = field(default=REPO_ROOT / "tmp_imports")
 
     def require(self, purpose: str, *attrs: str) -> None:
@@ -83,4 +86,18 @@ def load_settings(env_file: Path | None = None) -> Settings:
         simplified_limit_usd=g("SIMPLIFIED_LIMIT_USD"),
         fedex_reply_to=g("FEDEX_REPLY_TO") or "rosalba.martinez@fedex.com",
         timezone=g("IMPORTS_TZ") or "America/Mexico_City",
+        public_url=g("IMPORTS_PUBLIC_URL"),
+        fedex_tracker=(g("FEDEX_TRACKER") or "17track").lower(),
+        track17_token=g("TRACK17_TOKEN"),
     )
+
+
+def make_tracker(settings: Settings):
+    """Cliente de rastreo según FEDEX_TRACKER. Ambos exponen track(numbers) -> {guía: TrackInfo}."""
+    if settings.fedex_tracker == "api":
+        from valac_imports.integrations.fedex_client import FedexClient
+
+        return FedexClient.from_settings(settings)
+    from valac_imports.integrations.track17 import Track17Client
+
+    return Track17Client.from_settings(settings)

@@ -38,15 +38,15 @@ Ver `AUDIT.md` §6. Haz el repo privado (GitHub → Settings → General → Dan
    .\venv\Scripts\python.exe -m valac_imports.scripts.check_supabase
    ```
 
-## 4. FedEx Track API → `FEDEX_API_KEY`, `FEDEX_SECRET_KEY` (para ver dónde va cada guía)
+## 4. Rastreo FedEx (para ver dónde va cada guía)
 
-FedEx no manda correos de rastreo; el sistema consulta la API oficial, que tiene los mismos datos que fedex.com.
+**Por defecto (`FEDEX_TRACKER=17track`, sin cuenta FedEx):** el sistema consulta la API de 17TRACK, que rastrea FedEx cada 6–12 h y trae los textos originales de FedEx. Cada guía se registra sola la primera vez (gasta 1 del cupo; cuentas nuevas: 200 gratis de una vez). Leer resultados no gasta cupo.
 
-1. https://developer.fedex.com → *Sign Up / Log in* con tu usuario de fedex.com.
-2. *My Projects → Create API Project* → motivo: "Track shipments" → elige **Track API** → país **Mexico** → acepta los términos.
-3. En el proyecto, pestaña **Test Key**: copia *API Key* → `FEDEX_API_KEY` y *Secret Key* → `FEDEX_SECRET_KEY`; agrega `FEDEX_ENV=sandbox`.
-4. Prueba: `.\venv\Scripts\python.exe -m valac_imports.scripts.track 385527340823`. En sandbox FedEx responde con datos de prueba, no con tu envío real.
-5. Para tus guías reales: en el proyecto → **Production Key** → *Create production key* (puede pedir tu número de cuenta FedEx o aprobación). Cambia las 2 llaves y `FEDEX_ENV=production`. Corre `track` con guías reales y mándame la salida para ajustar las reglas.
+1. Crea cuenta en https://api.17track.net (correo, sin tarjeta) → *Settings* → copia la **Security Key** → `.env`: `TRACK17_TOKEN=...`.
+2. Prueba: `.\venv\Scripts\python.exe -m valac_imports.scripts.track 385866802913`. La primera vez dice "registrada en 17TRACK"; repítelo en 2–5 min y salen los escaneos.
+3. fedex.com no se puede automatizar: bloquea navegadores automatizados (Akamai) con un falso "We can't find that tracking number".
+
+**Opcional (API oficial, `FEDEX_TRACKER=api`):** developer.fedex.com → proyecto con *Basic Integrated Visibility* → *Production key* (pide número de cuenta de envío FedEx de 9 dígitos). Llaves → `FEDEX_API_KEY`, `FEDEX_SECRET_KEY`, `FEDEX_ENV=production`. Las llaves "Clave de prueba" solo sirven con `FEDEX_ENV=sandbox`.
 
 ## 5. Pendientes que no bloquean el código
 

@@ -27,6 +27,11 @@ def needs_art54(stone: dict) -> bool:
     return stone.get("origin") == "natural" or bool(stone.get("art54_requested"))
 
 
+def fedex_tracking_url(tracking: str | None) -> str | None:
+    """Página pública de rastreo de FedEx para la guía (lo que ves en fedex.com)."""
+    return f"https://www.fedex.com/fedextrack/?trknbr={tracking}" if tracking else None
+
+
 def describe(stone: dict) -> str | None:
     """Descripción de la mercancía; None si falta algún dato (no se adivina)."""
     base = GOODS_NAME.get(stone.get("origin") or "")

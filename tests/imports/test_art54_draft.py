@@ -282,3 +282,9 @@ def test_letter_conversion_failure_goes_to_docs_pending(tmp_path):
     stone = w.arrive_toluca()
     assert stone["status"] == S.DOCS_PENDING
     assert "LibreOffice" in stone["action_reason"]
+
+
+def test_art54_fingerprint_changes_only_with_letter_content():
+    g = generator()
+    assert g.fingerprint(NATURAL) == g.fingerprint(dict(NATURAL))
+    assert g.fingerprint(NATURAL) != g.fingerprint({**NATURAL, "commercial_value_usd": Decimal("1100.00")})

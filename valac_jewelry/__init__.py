@@ -147,6 +147,8 @@ def create_app():
     admin.add_view(CouponsAdminView(name='Cupones', endpoint='admin_coupons'))
     admin.add_view(ReviewsAdminView(name='Reseñas', endpoint='admin_reviews'))
     admin.add_view(PromoAdminView(name='Promociones', endpoint='admin_promo'))
+    from flask_admin.menu import MenuLink
+    admin.add_link(MenuLink(name='Envíos de diamantes', url='/admin/envios/'))
 
     # Reseñas de clientes (API + página /reseñas)
     from .routes.reviews import reviews_bp

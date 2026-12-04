@@ -52,6 +52,8 @@ def run(repo: Repository, emails, engine: Engine, fetch=None, verbose: bool = Tr
         if verbose:
             _progress(f"[{i:>3}/{len(emails)}] {marks.get(res.result, '?')} {email.date:%Y-%m-%d} "
                       f"{(res.parser or '-'):<26} {email.subject[:70]}")
+        elif i % 10 == 0 or i == len(emails):
+            _progress(f"  procesados {i}/{len(emails)}")
     return {"counts": counts, "errors": errors}
 
 

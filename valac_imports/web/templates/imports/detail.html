@@ -1,6 +1,7 @@
 {% extends "imports/base.html" %}
 {% block title %}{{ stone.tracking_number or stone.nivoda_order }}{% endblock %}
 {% block content %}
+<a class="btn" href="{{ url_for('imports_dashboard.index') }}" style="margin-bottom:.75rem">← Regresar a envíos</a>
 <h1>{{ stone.shape }} {{ stone.carat }}ct {{ stone.color }}/{{ stone.clarity }} · {{ stone.lab }} {{ stone.cert_number }}
   <span class="chip {{ chip(stone) }}">{{ status_label(stone.status) }}</span></h1>
 {% if stone.action_required %}<p class="reason">⚠ {{ stone.action_reason }}</p>{% endif %}

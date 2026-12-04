@@ -102,6 +102,7 @@ def test_index_filters(client):
 
 def test_detail_shows_checklist_payments_and_timeline(client, demo):
     html = client.get(f"/admin/envios/{_id(demo, '385527340823')}").get_data(as_text=True)
+    assert 'href="/admin/envios/"' in html and "Regresar a envíos" in html
     assert "Checklist del paquete" in html
     assert "USD 1189.49 / 1189.49" in html
     assert "saldo a favor de pedido anterior" in html

@@ -70,3 +70,10 @@ El 4 dic se compartio un log HTTP/2 con una clave `service_role` completa. No se
 - El dump anterior solo conserva texto extraído; no contiene los bytes originales de los PDF. `--source dump --dry-run` lo reporta y no realiza descargas de red.
 - Enlaces que piden login, devuelven HTML o van a un host no admitido quedan para revisión. No se intenta evadir login ni protección anti-bots. Si el proveedor usa un dominio nuevo, hace falta verificarlo antes de incorporarlo.
 - Los certificados sin una referencia verificable o con varias piedras posibles requieren asociación manual; no se copian documentos indiscriminadamente entre guías.
+
+## 7. Configuracion de Heroku antes del despliegue manual
+
+- Consulta de solo lectura el 4 dic: en `valacjoyas` falta `SUPABASE_SERVICE_ROLE_KEY`. Agregarla en Heroku Dashboard > Settings > Config Vars para que funcione el dashboard de imports; el archivo `.env` local no se despliega.
+- Tambien faltan `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` y `TRACK17_TOKEN`. Gmail solo es necesario en el proceso que consulta correos; `TRACK17_TOKEN` permite el rastreo manual desde la web.
+- No se modificaron Config Vars ni se activaron dynos. Si se mantiene el worker local, sus actualizaciones guardadas en Supabase se veran en la web desplegada sin un worker adicional en Heroku.
+- Las cartas PDF siguen necesitando LibreOffice en el host que las genera. El buildpack Python actual no lo instala.

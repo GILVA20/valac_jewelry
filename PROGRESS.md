@@ -1,6 +1,34 @@
 # PROGRESS.md: valac-imports
 
-## Resumen (2 dic 2026)
+## Actualización: documentos y dashboard (4 dic 2026)
+
+- El rastreo 17TRACK se validó con una guía real y se publicó en `origin/fecture/CreateDiamondTracker` hasta `9c7cbd7`, por autorización expresa de Gil. No se desplegó Heroku.
+- Dashboard: últimos 30 días por fecha del evento de compra (zona horaria configurada), no por fecha de importación; selección automática de estado, origen, periodo o mes, con URL navegable.
+- Resumen y gráficas responden a los mismos filtros. El timeline de cada envío muestra solo hitos documentados, nunca pasos inferidos por el estado final.
+- Las tarjetas enlazan facturas, certificado, proforma, comprobante y paquete disponibles. Los pendientes antiguos siguen señalados aunque queden fuera del periodo.
+- Biblioteca privada de INE/CSF accesible desde Configuración y expediente; la firma solo se muestra como disponible, no se expone para descarga.
+- Recuperación documental: `recover_documents` descarga adjuntos PDF y enlaces explícitos admitidos, incluso de correos ya procesados. No repite transiciones, alertas, pagos ni borradores. La ingesta nueva también recupera documentos.
+- Descargas limitadas a HTTPS y hosts admitidos, con cada redirección validada, PDF comprobado y límite de 15 MB. Las asociaciones ambiguas y documentos que requieren login se reportan, no se asignan por suposición.
+- Los dumps antiguos contienen texto extraído, no los PDF originales: para recuperar esos archivos se necesita Gmail. No se descargan identificaciones personales de correos.
+- La validación del agente usa un entorno aislado Python 3.14 en la sesión: el venv Python 3.12 original no arranca dentro del sandbox. No se cambió la versión del proyecto ni se accedió a credenciales o documentos reales para probar.
+- Suite integrada: 254 tests en verde y 1 omitido (LibreOffice no disponible), más validación del filtrado JavaScript y revisión visual del HTML con datos dummy. Pendiente repetir en el Python 3.12 local del usuario.
+- La última INE subida (PDF o imagen) se selecciona mediante un marcador privado, sin borrar archivos anteriores. Sin marcador se conserva la compatibilidad con los documentos ya existentes.
+
+### Recuperar históricos una vez y usar el dashboard
+
+```powershell
+.\venv\Scripts\python.exe -m valac_imports.scripts.recover_documents --source gmail --since 2026-11-01 --max 500 --dry-run
+.\venv\Scripts\python.exe -m valac_imports.scripts.recover_documents --source gmail --since 2026-11-01 --max 500
+.\venv\Scripts\python.exe -m pytest -q tests/imports
+$env:IMPORTS_DEMO='0'; .\venv\Scripts\python.exe run_waitress.py
+.\venv\Scripts\python.exe -m valac_imports.worker
+```
+
+Los dos últimos comandos van en terminales separadas; abre http://localhost:5000/admin/envios/.
+INE, CSF y firma se cargan manualmente una sola vez en `/admin/envios/config`.
+Un documento disponible no implica que el paquete esté completo: pagos y datos legales siguen validados por `package_ready()`.
+
+## Resumen inicial (2 dic 2026)
 
 1. **Funciona (con mocks y datos sintéticos):** parsers de Nivoda y FedEx, máquina de estados, engine idempotente, backfill `--dry-run`, intake de adjuntos, `package_ready()`, .zip estándar, pago partido, cliente FedEx Track API + reglas, carta Art. 54 (.docx), borrador MIME en el hilo, dashboard `/admin/envios`, worker APScheduler y digest diario.
 2. **Tests:** 160 en verde, 1 saltado (PDF real de la carta: falta LibreOffice). `.\venv\Scripts\python.exe -m pytest -q tests/imports`.
@@ -26,7 +54,7 @@ $env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py                
 ## Decisiones globales
 
 - **Dónde vive:** el repo es la app Flask de VALAC → paquete autocontenido `valac_imports/`. Fuera de él solo cambia: registro del blueprint en `valac_jewelry/__init__.py`, `requirements.txt`, `Procfile` (`worker`), `.gitignore` y `migrations/010_imports_schema.sql`.
-- **Branch:** `fecture/CreateDiamondTracker` (decisión de Gil), solo commits locales.
+- **Branch:** `fecture/CreateDiamondTracker` (decisión de Gil). El 4 dic autorizó publicar el cierre de rastreo antes de implementar documentos/dashboard; no hacer push a `main` ni al remoto de Heroku.
 - **Arnés:** agente de VS Code (no Claude Code).
 - **Seguimiento FedEx:** FedEx no manda correos de rastreo. La Track API oficial exige un número de cuenta de envío FedEx (Gil no tiene) y fedex.com bloquea navegadores automatizados (Akamai → falso "can't find that tracking number"; probado con Playwright y Chrome real). Por eso, por defecto (`FEDEX_TRACKER=17track`), `integrations/track17.py` usa la API de 17TRACK (carrier FedEx = 100003): registra cada guía una vez y lee sus eventos, que traen el texto original de FedEx, así que `fedex_rules` aplica igual. 17TRACK refresca cada 6–12 h (aceptado por Gil); el poll local lee cada 20 min de la aduana a la entrega (2 h antes) sin gastar cupo. `FEDEX_TRACKER=api` vuelve a la API oficial sin cambiar nada más. `stones` guarda `last_scan_desc`, `last_scan_location`, `last_scan_at` y `estimated_delivery` para mostrar dónde va cada guía.
 

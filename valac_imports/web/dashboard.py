@@ -12,7 +12,7 @@ from decimal import Decimal
 from io import BytesIO
 
 from flask import (
-    Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, session, url_for,
+    Blueprint, Response, abort, current_app, flash, redirect, render_template, request, send_file, session, url_for,
 )
 from flask_login import current_user, login_required
 
@@ -22,12 +22,14 @@ from valac_imports.domain.models import Event, to_decimal
 from valac_imports.domain.rules import (
     REQUIRED_STATIC, REQUIRED_STONE_DOCS, describe, fedex_tracking_url, needs_art54,
 )
-from valac_imports.documents.intake import static_present
+from valac_imports.documents.intake import STATIC_PATHS, static_ine_path, static_present
 from valac_imports.jobs.engine import days_in_state
+from valac_imports.web.presentation import DOCUMENT_LABELS, dashboard_data, latest_documents
 
 log = logging.getLogger(__name__)
 
-bp = Blueprint("imports_dashboard", __name__, url_prefix="/admin/envios", template_folder="templates")
+bp = Blueprint("imports_dashboard", __name__, url_prefix="/admin/envios", template_folder="templates",
+               static_folder="static")
 
 EXT_KEY = "valac_imports"
 ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png"}
@@ -186,48 +188,42 @@ def cert_url(stone: dict) -> str | None:
 
 @bp.get("/")
 @login_required
-def index():
+def index() -> Response:
     rt = get_runtime()
     stones = rt.repo.list_stones()
-    now = _now()
     status = request.args.get("status", "")
     origin = request.args.get("origin", "")
     month = request.args.get("month", "")
-    filtered = [s for s in stones
-                if (status not in S.ALL_STATES or s["status"] == status)
-                and (origin not in ("natural", "lab_grown") or s.get("origin") == origin)
-                and (not MONTH_RE.match(month) or (s.get("created_at") and s["created_at"].strftime("%Y-%m") == month))]
-
-    def group(s):
-        if s.get("action_required"):
-            return 0
-        return 2 if s["status"] in S.FINAL_STATES else 1
-
-    filtered.sort(key=lambda s: (group(s), -(s.get("status_changed_at") or now).timestamp()))
-    zips = {}
-    for s in filtered:
-        z = [d for d in rt.repo.list_documents(s["id"]) if d["kind"] == "zip_package"]
-        if z:
-            zips[s["id"]] = sorted(z, key=lambda d: d["created_at"])[-1]
-    counters = {
-        "action": sum(1 for s in stones if s.get("action_required")),
-        "transit": sum(1 for s in stones if s["status"] in S.TRACKABLE_STATES and not s.get("action_required")),
-        "delivered_month": sum(1 for s in stones if s["status"] == S.DELIVERED and s.get("status_changed_at")
-                               and s["status_changed_at"].strftime("%Y-%m") == now.strftime("%Y-%m")),
-    }
-    return render_template("imports/index.html", stones=filtered, zips=zips, counters=counters,
-                           states=S.ALL_STATES, f_status=status, f_origin=origin, f_month=month,
-                           demo=rt.demo, tracking_url=tracking_url)
+    period = request.args.get("period", "30d")
+    if month and not MONTH_RE.fullmatch(month):
+        abort(400, "Mes inválido")
+    histories = {s["id"]: rt.repo.list_events(s["id"]) for s in stones}
+    try:
+        data = dashboard_data(stones, histories, now=_now(), timezone_name=rt.settings.timezone,
+                              period=period, month=month, status=status, origin=origin)
+    except ValueError as exc:
+        abort(400, str(exc))
+    docs = {s["id"]: latest_documents(rt.repo.list_documents(s["id"])) for s in data["stones"]}
+    template = "imports/_overview.html" if request.args.get("fragment") == "1" else "imports/index.html"
+    response = current_app.make_response(render_template(
+        template, **data, documents=docs, document_labels=DOCUMENT_LABELS, states=S.ALL_STATES,
+        f_status=status, f_origin=origin, f_month=month, f_period=period,
+        demo=rt.demo, tracking_url=tracking_url,
+    ))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @bp.get("/<stone_id>")
 @login_required
-def detail(stone_id: str):
+def detail(stone_id: str) -> str:
     rt = get_runtime()
     stone = _stone_or_404(rt, stone_id)
     documents = rt.repo.list_documents(stone_id)
     kinds = {d["kind"] for d in documents}
     statics = static_present(rt.storage)
+    if rt.storage.exists(STATIC_PATHS["firma"]):
+        statics.add("firma")
     check = rt.builder.check(stone)
     art54_missing = rt.builder.art54.missing_fields(stone) if needs_art54(stone) and rt.builder.art54 else []
     checklist = [(label, kind in kinds) for kind, label in REQUIRED_STONE_DOCS.items()]
@@ -242,6 +238,7 @@ def detail(stone_id: str):
         "imports/detail.html", stone=stone, documents=documents, checklist=checklist, check=check,
         art54_missing=art54_missing, events=events, allocations=allocations, paid_ok=paid_ok,
         upload_kinds=UPLOAD_KINDS, needs_art54=needs_art54(stone), demo=rt.demo,
+        static_kinds=STATIC_KINDS, static_present=statics, document_labels=DOCUMENT_LABELS,
         tracking_url=tracking_url(stone.get("tracking_number")), cert_url=cert_url(stone),
         gmail_url=(f"https://mail.google.com/mail/u/0/#all/{stone['fedex_thread_id']}"
                    if stone.get("fedex_thread_id") else None),
@@ -345,22 +342,38 @@ def action(stone_id: str):
 
 @bp.get("/<stone_id>/doc/<doc_id>")
 @login_required
-def download(stone_id: str, doc_id: str):
+def download(stone_id: str, doc_id: str) -> Response:
     rt = get_runtime()
     _stone_or_404(rt, stone_id)
     doc = next((d for d in rt.repo.list_documents(stone_id) if d["id"] == doc_id), None)
     if doc is None:
         abort(404)
     url = rt.storage.signed_url(doc["storage_path"])
-    if url:
-        return redirect(url)
-    return send_file(BytesIO(rt.storage.get(doc["storage_path"])), download_name=doc["filename"],
-                     as_attachment=True)
+    response = redirect(url) if url else send_file(
+        BytesIO(rt.storage.get(doc["storage_path"])), download_name=doc["filename"], as_attachment=True,
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@bp.get("/library/<kind>")
+@login_required
+def library_document(kind: str) -> Response:
+    if kind not in ("ine", "csf"):
+        abort(404)
+    rt = get_runtime()
+    path = static_ine_path(rt.storage) if kind == "ine" else STATIC_PATHS["csf"]
+    if not path or not rt.storage.exists(path):
+        abort(404)
+    response = send_file(BytesIO(rt.storage.get(path)), download_name=f"{kind}{os.path.splitext(path)[1]}",
+                         as_attachment=True, max_age=0)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @bp.route("/config", methods=["GET", "POST"])
 @login_required
-def config():
+def config() -> str | Response:
     rt = get_runtime()
     if request.method == "POST":
         kind = request.form.get("kind", "")
@@ -378,6 +391,8 @@ def config():
             flash(str(exc), "error")
         return redirect(url_for(".config"))
     present = static_present(rt.storage)
+    if rt.storage.exists(STATIC_PATHS["firma"]):
+        present.add("firma")
     processed_errors = rt.repo.list_processed("error")[:20]
     return render_template("imports/config.html", static_kinds=STATIC_KINDS, present=present,
                            processed_errors=processed_errors, settings=rt.settings, demo=rt.demo,

@@ -58,4 +58,11 @@ Ver `AUDIT.md` §6. Haz el repo privado (GitHub → Settings → General → Dan
 - **LibreOffice** (carta en PDF): `winget install TheDocumentFoundation.LibreOffice`.
 - **Docker:** no está instalado; el `Dockerfile` no se verificó.
 - **BBVA:** activa las notificaciones por correo de transferencias internacionales; con el primer correo se escribe el parser `bbva_transfer`.
-- **Archivos reales** (INE, CSF, `firma.png`): súbelos al bucket privado `imports-docs` en `static/` (ver `PROGRESS.md`).
+- **Archivos reales** (INE, CSF, `firma.png`): súbelos desde `/admin/envios/config`. No se buscan identificaciones en correos ni en adjuntos del chat. INE/CSF se pueden descargar desde la biblioteca admin y se reutilizan en los paquetes; la firma no se expone para descarga.
+
+## 6. Recuperar facturas y certificados históricos
+
+- Corre `.\venv\Scripts\python.exe -m valac_imports.scripts.recover_documents --source gmail --since 2026-11-01 --max 500 --dry-run` para revisar asociaciones; omite `--dry-run` para guardar en el bucket privado. No se generan avisos ni borradores.
+- El dump anterior solo conserva texto extraído; no contiene los bytes originales de los PDF. `--source dump --dry-run` lo reporta y no realiza descargas de red.
+- Enlaces que piden login, devuelven HTML o van a un host no admitido quedan para revisión. No se intenta evadir login ni protección anti-bots. Si el proveedor usa un dominio nuevo, hace falta verificarlo antes de incorporarlo.
+- Los certificados sin una referencia verificable o con varias piedras posibles requieren asociación manual; no se copian documentos indiscriminadamente entre guías.

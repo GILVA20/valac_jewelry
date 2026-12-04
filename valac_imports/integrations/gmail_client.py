@@ -67,12 +67,18 @@ def message_to_email(msg: dict) -> Email:
         if filename:
             attachments.append(Attachment(filename=filename, mime_type=mime,
                                           attachment_id=body.get("attachmentId"),
-                                          size=int(body.get("size", 0) or 0)))
+                                          size=int(body.get("size", 0) or 0),
+                                          data=_b64decode(body["data"]) if body.get("data") else None))
         elif mime == "text/plain" and body.get("data"):
             plain.append(_b64decode(body["data"]).decode("utf-8", errors="replace"))
         elif mime == "text/html" and body.get("data"):
             html.append(_b64decode(body["data"]).decode("utf-8", errors="replace"))
     text = "\n".join(plain) if plain else _html_to_text("\n".join(html))
+    from valac_imports.integrations.document_links import html_pdf_links
+
+    links = html_pdf_links("\n".join(html))
+    if links:
+        text += "\n" + "\n".join(f"PDF_LINK: {url}" for url in links)
     if headers.get("date"):
         date = parsedate_to_datetime(headers["date"])
     else:

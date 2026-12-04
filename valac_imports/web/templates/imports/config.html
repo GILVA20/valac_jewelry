@@ -6,7 +6,9 @@
 <section class="card">
   <h2>Documentos fijos (bucket privado)</h2>
   <ul class="check">
-    {% for k, label in static_kinds.items() %}<li class="{{ 'ok' if k in present else 'bad' }}">{{ '✓' if k in present else '✗' }} {{ label }}</li>{% endfor %}
+    {% for k, label in static_kinds.items() %}<li class="{{ 'ok' if k in present else 'bad' }}">{{ '✓' if k in present else '✗' }} {{ label }}
+      {% if k in present and k != 'firma' %}<a href="{{ url_for('imports_dashboard.library_document', kind=k) }}">Descargar</a>{% endif %}
+    </li>{% endfor %}
   </ul>
   <form class="stack" method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -20,7 +22,7 @@
   <h2>Integraciones</h2>
   <ul class="check">
     <li class="{{ 'ok' if gmail else 'bad' }}">{{ '✓' if gmail else '✗' }} Gmail (lectura)</li>
-    <li class="{{ 'ok' if fedex else 'bad' }}">{{ '✓' if fedex else '✗' }} FedEx Track API ({{ settings.fedex_env }})</li>
+    <li class="{{ 'ok' if fedex else 'bad' }}">{{ '✓' if fedex else '✗' }} Rastreo FedEx ({{ '17TRACK · actualización de origen cada 6–12 h' if settings.fedex_tracker == '17track' else 'API oficial · ' ~ settings.fedex_env }})</li>
     <li class="{{ 'bad' if settings.notify_dry_run or not settings.ntfy_topic else 'ok' }}">{{ 'Alertas en dry-run (solo log)' if settings.notify_dry_run or not settings.ntfy_topic else '✓ Alertas push (ntfy)' }}</li>
     <li class="{{ 'ok' if settings.allow_gmail_drafts else 'bad' }}">{{ '✓ Borradores en Gmail activos' if settings.allow_gmail_drafts else '✗ Borradores en Gmail desactivados (ALLOW_GMAIL_DRAFTS)' }}</li>
   </ul>

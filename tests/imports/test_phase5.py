@@ -48,7 +48,9 @@ def make_app(runtime=None):
 
 
 @pytest.fixture
-def client(demo):
+def client(demo, monkeypatch):
+    monkeypatch.setattr("valac_imports.web.dashboard._now",
+                        lambda: datetime(2026, 12, 4, 18, tzinfo=timezone.utc))
     app = make_app(demo)
     c = app.test_client()
     with c.session_transaction() as s:
@@ -312,3 +314,79 @@ def test_notification_opens_fedex_tracking_and_dashboard(monkeypatch):
 def test_detail_guia_links_to_fedex(client, demo):
     html = client.get(f"/admin/envios/{_id(demo, '385527340823')}").get_data(as_text=True)
     assert 'href="https://www.fedex.com/fedextrack/?trknbr=385527340823"' in html
+
+
+def test_last_30_days_use_order_event_not_backfill_creation_date(client, demo):
+    now = datetime(2026, 12, 4, 18, tzinfo=timezone.utc)
+    for order, purchased in (
+        ("NIV-RECENT", datetime(2026, 11, 5, 6, tzinfo=timezone.utc)),
+        ("NIV-OLD", datetime(2026, 11, 5, 5, 59, tzinfo=timezone.utc)),
+    ):
+        stone = demo.repo.create_stone({"nivoda_order": order, "created_at": now,
+                                       "status": S.CUSTOMS_HOLD, "action_required": True})
+        demo.repo.add_event(stone["id"], S.ORDER_CREATED, None, S.ORDERED, "gmail", order, {}, purchased)
+    html = client.get("/admin/envios/").get_data(as_text=True)
+    assert 'data-order="NIV-RECENT"' in html
+    assert 'data-order="NIV-OLD"' not in html
+    assert "con acción pendiente fuera del periodo" in html
+    all_html = client.get("/admin/envios/?period=all").get_data(as_text=True)
+    assert 'data-order="NIV-OLD"' in all_html
+
+
+def test_dashboard_fragment_and_filters_share_results(client):
+    html = client.get("/admin/envios/?status=DELIVERED&fragment=1").get_data(as_text=True)
+    assert "<!doctype" not in html
+    assert "22348922" in html and "385527340823" not in html
+    assert "Actividad del periodo" in html and "Hitos registrados" in html
+    assert "shipment-filters" not in html
+    assert client.get("/admin/envios/?period=wrong").status_code == 400
+    assert client.get("/admin/envios/?month=2026-13").status_code == 400
+    assert client.get("/admin/envios/?status=wrong").status_code == 400
+    monthly = client.get("/admin/envios/?month=2026-11&origin=lab_grown").get_data(as_text=True)
+    assert "Mes 2026-11" in monthly and "22348922" in monthly
+    assert "385527340823" not in monthly
+
+
+def test_dashboard_document_links_and_protected_library(client, demo):
+    sid = _id(demo, "385527340823")
+    cert = next(d for d in demo.repo.list_documents(sid) if d["kind"] == "certificate")
+    html = client.get("/admin/envios/").get_data(as_text=True)
+    assert f'/admin/envios/{sid}/doc/{cert["id"]}' in html
+    assert client.get("/admin/envios/library/ine").data[:3] == b"\xff\xd8\xff"
+    assert client.get("/admin/envios/library/csf").data.startswith(b"%PDF")
+    assert client.get("/admin/envios/library/firma").status_code == 404
+    response = client.get("/admin/envios/library/ine")
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert make_app(demo).test_client().get("/admin/envios/library/ine").status_code == 401
+
+
+def test_dashboard_has_no_inferred_timeline_or_unfiltered_counts():
+    from valac_imports.web.presentation import dashboard_data
+
+    now = datetime(2026, 12, 4, 18, tzinfo=timezone.utc)
+    stones = [{"id": "a", "status": S.DELIVERED}, {"id": "b", "status": S.CUSTOMS_HOLD,
+                                                "action_required": True}]
+    histories = {
+        "a": [{"event_type": S.ORDER_CREATED, "occurred_at": now},
+              {"event_type": S.FX_DELIVERED, "to_status": S.DELIVERED, "occurred_at": now}],
+        "b": [{"event_type": S.ORDER_CREATED, "occurred_at": now}],
+    }
+    data = dashboard_data(stones, histories, now=now, timezone_name="America/Mexico_City",
+                          status=S.DELIVERED)
+    assert data["counters"] == {"action": 0, "transit": 0, "delivered": 1}
+    assert data["activity_total"] == 2
+    assert data["timelines"]["a"][0]["at"] is not None
+    assert all(step["at"] is None for step in data["timelines"]["a"][1:-1])
+    assert data["timelines"]["a"][-1]["at"] is not None
+    data = dashboard_data([{"id": "missing", "status": S.ORDERED, "created_at": now}],
+                          {"missing": []}, now=now, timezone_name="America/Mexico_City")
+    assert not data["stones"] and data["activity_total"] == 0
+
+
+def test_detail_reports_document_recovery_failure(client, demo):
+    sid = _id(demo, "385527340823")
+    demo.repo.add_event(sid, "DOCUMENT_RECOVERY_FAILED", None, None, "system", "recovery-error",
+                        {"reason": "host_not_allowed", "reference": "link:hash"},
+                        datetime(2026, 12, 4, tzinfo=timezone.utc))
+    html = client.get(f"/admin/envios/{sid}").get_data(as_text=True)
+    assert "No se pudo recuperar el documento: host_not_allowed" in html

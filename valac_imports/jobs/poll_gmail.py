@@ -1,7 +1,7 @@
 """poll_gmail: lee correos nuevos (Nivoda, FedEx, BBVA y enviados propios con adjuntos).
 
 Usa messages.list con ventana de 3 días; la idempotencia la da
-processed_messages (un correo ya procesado se salta sin descargarlo).
+processed_messages evita repetir eventos; documentos se recuperan también en correos vistos.
 """
 from __future__ import annotations
 
@@ -23,7 +23,8 @@ def poll_gmail(engine: Engine, gmail, queries=QUERIES, max_per_query: int = 200)
     ids: list[str] = []
     for q in queries:
         ids.extend(gmail.list_message_ids(q, max_results=max_per_query))
-    pending = [i for i in dict.fromkeys(ids) if not engine.repo.is_processed(i)]
+    pending = [i for i in dict.fromkeys(ids)
+               if engine.documents is not None or not engine.repo.is_processed(i)]
     emails = sorted((gmail.get_email(i) for i in pending), key=lambda e: e.date)
     for email in emails:
         res = engine.process_email(email, gmail.get_attachment)

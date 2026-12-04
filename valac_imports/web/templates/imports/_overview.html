@@ -1,0 +1,83 @@
+{% if outside_action %}
+<div class="notice">
+  <b>{{ outside_action }} envío(s) con acción pendiente fuera del periodo.</b>
+  <a href="{{ url_for('imports_dashboard.index', period='all') }}">Revisar todo el historial</a>
+</div>
+{% endif %}
+<div class="section-heading"><h2>{{ period_label }}</h2><span class="muted">{{ stones|length }} envío(s) · fecha de compra</span></div>
+<div class="counters">
+  <div class="counter red"><b>{{ counters.action }}</b>Requieren acción</div>
+  <div class="counter"><b>{{ counters.transit }}</b>En tránsito</div>
+  <div class="counter green"><b>{{ counters.delivered }}</b>Entregadas en la selección</div>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>Distribución por estado</h2>
+    {% for state, count in status_counts %}
+    <div class="status-count"><span>{{ status_label(state) }}</span><b>{{ count }}</b>
+      <meter min="0" max="{{ stones|length }}" value="{{ count }}" aria-label="{{ status_label(state) }}">{{ count }}</meter>
+    </div>
+    {% else %}<p class="muted">Sin envíos en esta selección.</p>{% endfor %}
+  </section>
+  <section class="card">
+    <h2>Actividad del periodo</h2>
+    <p class="muted">{{ activity_total }} compras y cambios de estado registrados. Fechas locales; no se infieren movimientos.</p>
+    {% if activity_total %}
+    <div class="activity-chart" role="group" aria-label="Actividad diaria registrada">
+      {% for day in activity %}
+      <div class="activity-day" title="{{ day.date.strftime('%d/%m/%Y') }}: {{ day.count }} evento(s)">
+        <div class="bar-track"><span style="height:{{ day.height }}%"></span></div>
+        <small>{{ day.date.strftime('%d/%m') if loop.first or loop.last or loop.index0 % 5 == 0 else '' }}</small>
+        <span class="sr-only">{{ day.date }}: {{ day.count }} evento(s).</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted">Sin actividad registrada en este periodo.</p>{% endif %}
+  </section>
+</div>
+{% for s in stones %}
+{% set docs = documents[s.id] %}
+<article class="card shipment {{ 'action' if s.action_required }}" data-order="{{ s.nivoda_order }}">
+  <div class="section-heading">
+    <div>
+      <strong>{{ s.shape or '?' }} {{ s.carat or '?' }}ct · {{ s.color or '-' }}/{{ s.clarity or '-' }}</strong>
+      <span class="muted">{{ s.lab }} {{ s.cert_number }} · {{ 'Natural' if s.origin == 'natural' else ('Lab' if s.origin == 'lab_grown' else 'Origen por confirmar') }}</span>
+    </div>
+    <span class="chip {{ chip(s) }}">{{ status_label(s.status) }}</span>
+  </div>
+  <p class="muted">{{ s.nivoda_order }} · Compra: {{ purchases[s.id].strftime('%d/%m/%Y') if purchases[s.id] else 'fecha sin registrar' }} · {{ days_in_state(s) }} d en estado</p>
+  {% if s.action_required %}<p class="reason">{{ s.action_reason }}</p>{% endif %}
+  <ol class="shipment-steps" aria-label="Hitos registrados de {{ s.nivoda_order }}">
+    {% for step in timelines[s.id] %}
+    <li class="{{ 'recorded' if step.at else 'unrecorded' }}">
+      <span class="step-dot" aria-hidden="true">{{ '✓' if step.at else '·' }}</span>
+      <b>{{ step.label }}</b>
+      <small>{{ step.at.strftime('%d/%m %H:%M') if step.at else 'Sin registro' }}</small>
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="tracking-summary">
+    {% if s.tracking_number %}<a href="{{ tracking_url(s.tracking_number) }}" target="_blank" rel="noopener noreferrer">FedEx {{ s.tracking_number }} ↗</a>{% endif %}
+    <p>{{ s.last_scan_desc or 'Sin escaneos de FedEx registrados' }}{% if s.last_scan_location %} · {{ s.last_scan_location }}{% endif %}</p>
+    <span class="muted">
+      Escaneo: {{ s.last_scan_at.strftime('%d/%m/%Y %H:%M %z') if s.last_scan_at else 'sin datos' }} ·
+      Consulta: {{ s.fedex_polled_at.strftime('%d/%m/%Y %H:%M %z') if s.fedex_polled_at else 'pendiente' }}
+      {% if s.estimated_delivery and s.status not in ('DELIVERED', 'CANCELLED') %} · ETA {{ s.estimated_delivery.strftime('%d/%m') }}{% endif %}
+    </span>
+  </div>
+  <div class="document-links">
+    {% for kind in ('nivoda_invoice', 'commercial_invoice', 'certificate', 'proforma', 'payment_receipt') %}
+    {% if docs.get(kind) %}
+    <a class="btn document-ready" href="{{ url_for('imports_dashboard.download', stone_id=s.id, doc_id=docs[kind].id) }}">{{ document_labels[kind] }} ↓</a>
+    {% else %}<span class="document-missing">{{ document_labels[kind] }}: pendiente</span>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="row">
+    <a class="btn primary" href="{{ url_for('imports_dashboard.detail', stone_id=s.id) }}">Ver expediente</a>
+    {% if docs.get('zip_package') %}<a class="btn" href="{{ url_for('imports_dashboard.download', stone_id=s.id, doc_id=docs.zip_package.id) }}">Descargar .zip</a>{% endif %}
+    {% if s.fedex_thread_id %}<a class="btn" href="https://mail.google.com/mail/u/0/#all/{{ s.fedex_thread_id }}" target="_blank" rel="noopener noreferrer">Abrir hilo en Gmail</a>{% endif %}
+  </div>
+</article>
+{% else %}
+<section class="card"><p>No hay piedras con esos filtros.</p><a href="{{ url_for('imports_dashboard.index', period='all') }}">Consultar todo el historial</a></section>
+{% endfor %}

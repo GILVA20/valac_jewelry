@@ -75,9 +75,18 @@
   <h2>Documentos</h2>
   <table>
     {% for d in documents %}
-    <tr><td>{{ d.kind }}</td><td><a href="{{ url_for('imports_dashboard.download', stone_id=stone.id, doc_id=d.id) }}">{{ d.filename }}</a></td><td class="muted">{{ d.source }}</td></tr>
+    <tr><td>{{ document_labels.get(d.kind, d.kind) }}</td><td><a href="{{ url_for('imports_dashboard.download', stone_id=stone.id, doc_id=d.id) }}">{{ d.filename }}</a></td><td class="muted">{{ d.source }}</td></tr>
     {% else %}<tr><td class="muted">Sin documentos.</td></tr>{% endfor %}
   </table>
+  <h2>Biblioteca reutilizable</h2>
+  <ul class="check">
+    {% for kind, label in static_kinds.items() %}
+    <li class="{{ 'ok' if kind in static_present else 'bad' }}">{{ '✓' if kind in static_present else '✗' }} {{ label }}
+      {% if kind in static_present and kind != 'firma' %}<a href="{{ url_for('imports_dashboard.library_document', kind=kind) }}">Descargar</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Se reutilizan al armar cada paquete. <a href="{{ url_for('imports_dashboard.config') }}">Subir o actualizar documentos fijos</a>.</p>
   <h2>Subir documento</h2>
   <form class="stack" method="post" enctype="multipart/form-data" action="{{ url_for('imports_dashboard.upload', stone_id=stone.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -121,6 +130,9 @@
       {% if e.source != 'fedex_api' and e.payload and e.payload.description %} · {{ e.payload.description }}{% endif %}
       {% if e.payload and e.payload.location %} · {{ e.payload.location }}{% endif %}
       {% if e.payload and e.payload.text %}<div class="muted">{{ e.payload.text }}</div>{% endif %}
+      {% if e.event_type == 'DOCUMENT_RECOVERY_FAILED' and e.payload %}
+      <div class="reason">No se pudo recuperar el documento: {{ e.payload.reason }}. Revisa el correo de origen.</div>
+      {% endif %}
       {% if e.payload and e.payload.missing %}<div class="muted">Falta: {{ e.payload.missing | join(', ') }}</div>{% endif %}
     </li>
     {% endfor %}

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -69,15 +70,19 @@ def _proforma_digits(proforma: str) -> str:
     return proforma.split("-", 1)[1]
 
 
-def with_pdf_data(email: Email, fetch) -> Email:
+def with_pdf_data(email: Email, fetch: Callable[[str, str], bytes]) -> Email:
     """Descarga (una sola vez) los PDF adjuntos; ingest reutiliza los bytes."""
     from dataclasses import replace
 
     from valac_imports.documents.pdf_text import is_pdf
+    from valac_imports.integrations.document_links import MAX_PDF_BYTES
 
     atts = tuple(
         replace(a, data=fetch(email.message_id, a.attachment_id))
-        if a.data is None and a.attachment_id and is_pdf(a.filename, a.mime_type) else a
+        if a.data is None and a.attachment_id and is_pdf(a.filename, a.mime_type)
+        and a.size <= MAX_PDF_BYTES
+        and not re.search(r"\b(ine|csf|firma|signature|passport)\b",
+                          a.filename.replace("_", " "), re.I) else a
         for a in email.attachments
     )
     return replace(email, attachments=atts)
@@ -97,12 +102,25 @@ class Engine:
         self.now = now
 
     # ------------------------------------------------------------ correos
-    def process_email(self, email: Email, fetch_attachment=None, force: bool = False) -> ProcessResult:
+    def _recover_documents(self, email: Email, fetch_attachment: Callable | None) -> None:
+        if self.documents is None:
+            return
+        try:
+            self.documents.recover_email(email, fetch_attachment=fetch_attachment)
+        except Exception:
+            log.error("document recovery failed message=%s (repository or storage unavailable)",
+                      email.message_id)
+
+    def process_email(self, email: Email,
+                      fetch_attachment: Callable[[str, str], bytes] | None = None,
+                      force: bool = False) -> ProcessResult:
         """force=True reprocesa correos ya vistos: los eventos se deduplican por ref_id."""
         if not force and self.repo.is_processed(email.message_id):
+            self._recover_documents(email, fetch_attachment)
             return ProcessResult("skipped")
         parser = find_parser(email)
         if parser is None:
+            self._recover_documents(email, fetch_attachment)
             self.repo.record_processed(email.message_id, None, None, "ignored", None)
             return ProcessResult("ignored")
         if parser.wants_attachments and fetch_attachment is not None:
@@ -114,13 +132,13 @@ class Engine:
             for ev in events:
                 for stone in self.apply(ev):
                     stone_ids.append(stone["id"])
-            if self.documents is not None and email.attachments:
-                for sid in dict.fromkeys(stone_ids):
-                    self.documents.ingest_email_attachments(email, self.repo.get_stone(sid), fetch_attachment)
+            self._recover_documents(email, fetch_attachment)
         except NotSupportedYet as exc:
+            self._recover_documents(email, fetch_attachment)
             self.repo.record_processed(email.message_id, parser.name, None, "ignored", str(exc))
             return ProcessResult("ignored", parser.name, error=str(exc))
         except (ParseError, StoneNotFound) as exc:
+            self._recover_documents(email, fetch_attachment)
             self.repo.record_processed(email.message_id, parser.name, None, "error", str(exc))
             self.alerts.alert(None, f"revisar_correo:{email.message_id}",
                               f"Revisar correo «{email.subject}»: {exc}")

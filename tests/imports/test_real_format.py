@@ -125,7 +125,8 @@ def test_fedex_arrival_mail_moves_to_customs_and_flags_request():
     assert eng.process_email(email).result == "ok"
     after = eng.repo.get_stone(stone["id"])
     assert after["status"] == S.AT_CUSTOMS and after["action_required"]
-    assert after["action_reason"].startswith("FedEx pide: El motivo de correo es para notificarle el arribo")
+    assert after["action_reason"] == ("FedEx pide: Favor de apoyarme con los siguientes documentos "
+                                      "para proceder con su liberación")
     # Gil responde con adjuntos → DOCS_SENT y se limpia la acción.
     sent = Email("s1", "t-fx", "Yo <yo@example.com>", "Re: FDX AWB R /// 385056996446",
                  datetime(2026, 11, 21, 18, tzinfo=timezone.utc), "Adjunto documentos",
@@ -146,3 +147,32 @@ def test_later_fedex_reply_after_docs_sent_flags_again_then_clears():
                   "Adjunto", label_ids=("SENT",), attachments=(Attachment("factura.pdf", "application/pdf"),))
     eng.process_email(reply)
     assert not eng.repo.get_stone(stone["id"])["action_required"]
+
+
+SIGNATURE = ("Quedo pendiente de sus comentarios u observaciones.\nSALUDOS.\nAgente FedEx\nSr Clearance Specialist\n"
+             "Conforme al Art.15 de la Ley Aduanera el Recinto Fiscalizado permite el almacenamiento ... favor de ...")
+
+
+@pytest.mark.parametrize("body,needs,external,arrival,line", [
+    ("Buen día,\nConfirmo de recibido y comparto con el área correspondiente, gracias!\n" + SIGNATURE,
+     False, False, False, None),
+    ("Buen día,\nFavor de hacer caso omiso, yo le estaré dando seguimiento a su guía.\n" + SIGNATURE,
+     False, False, False, None),
+    ("Gracias por los documentos proporcionados. Ya se enviaron al agente aduanal para su revisión.\n"
+     "Quedo atenta a tus comentarios.", False, False, False, None),
+    ("Buen día\nConfirmo de recibido.\nSin embargo, me puede compartir por favor las siguientes cartas faltantes.\n"
+     "*   Carta tránsito (adjunto formato)\n*   Carta general de especificaciones (adjunto formato)\nSaludos.",
+     True, True, False, None),
+    ("Buen día\nEntiendo. Me podría compartir un comprobante de pago.\nQuedo pendiente.", True, False, False,
+     "Entiendo. Me podría compartir un comprobante de pago."),
+    ("Buen día estimado cliente:\nEl motivo del presente correo es para notificarle el arribo a Toluca del embarque "
+     "con el número de guía 385753121814.\nLe comento que este tipo de productos deben cumplir con la Ley Antilavado.",
+     True, False, True, None),
+])
+def test_fedex_reply_classification_real_texts(body, needs, external, arrival, line):
+    from valac_imports.parsers.fedex_reply import classify_reply, request_text
+
+    info = classify_reply(request_text(body))
+    assert (info["needs_action"], info["external_agent"], info["arrival"]) == (needs, external, arrival)
+    if line:
+        assert info["request_line"] == line

@@ -368,11 +368,16 @@ class Engine:
     def _on_fedex_request(self, ev: Event) -> list[dict]:
         out = []
         for stone in self._stones_for_trackings(ev):
+            if not ev.data.get("needs_action", True):
+                # Acuse o aviso informativo: solo historial y el hilo, sin alerta.
+                out.append(self.transition(stone, ev, {"fedex_thread_id": ev.data.get("thread_id")}))
+                continue
             if ev.data.get("external_agent"):
                 reason = "FedEx propone agente externo: decide tú (no generar cartas)"
             else:
-                first = next((ln for ln in ev.data["text"].splitlines() if ln.strip()
-                              and not ln.strip().lower().startswith(("buen", "hola", "estimad"))), "")
+                first = ev.data.get("request_line") or next(
+                    (ln for ln in ev.data["text"].splitlines() if ln.strip()
+                     and not ln.strip().lower().startswith(("buen", "hola", "estimad"))), "")
                 reason = "FedEx pide: " + (first.strip()[:120] or "revisar hilo")
             stone = self.transition(stone, ev, {"action_required": True, "action_reason": reason,
                                                 "fedex_thread_id": ev.data.get("thread_id")})

@@ -7,9 +7,12 @@ from supabase import create_client
 from dotenv import load_dotenv
 from flask_login import LoginManager
 
+from valac_imports.integrations.supabase_client import configure_transport_logging
+
 # Cargar variables de entorno desde el archivo .env
 load_dotenv(override=True)
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
+configure_transport_logging()
 
 def create_app():
     # Ensure .mjs files are served with the correct MIME type.

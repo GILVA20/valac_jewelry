@@ -23,6 +23,7 @@ from valac_imports.domain.rules import (
     REQUIRED_STATIC, REQUIRED_STONE_DOCS, describe, fedex_tracking_url, needs_art54,
 )
 from valac_imports.documents.intake import STATIC_PATHS, static_ine_path, static_present
+from valac_imports.documents.package import PackageError
 from valac_imports.jobs.engine import days_in_state
 from valac_imports.web.presentation import DOCUMENT_LABELS, dashboard_data, latest_documents
 
@@ -39,6 +40,7 @@ UPLOAD_KINDS = {
     "payment_receipt": "Comprobante de pago",
     "commercial_invoice": "Factura comercial",
     "nivoda_invoice": "Factura Nivoda",
+    "proforma": "Proforma",
 }
 STATIC_KINDS = {"ine": "INE", "csf": "CSF (constancia de situación fiscal)", "firma": "Firma (PNG transparente)"}
 MOVING = frozenset({S.SHIPPED, S.IN_TRANSIT, S.DOCS_SENT, S.RELEASED, S.OUT_FOR_DELIVERY})
@@ -299,7 +301,7 @@ def commercial(stone_id: str):
 
 @bp.post("/<stone_id>/action")
 @login_required
-def action(stone_id: str):
+def action(stone_id: str) -> Response:
     rt = get_runtime()
     stone = _stone_or_404(rt, stone_id)
     what = request.form.get("what", "")
@@ -309,8 +311,18 @@ def action(stone_id: str):
         rt.engine.apply(Event(S.QC_RESOLVED, "manual", f"manual:{uuid.uuid4()}", _now(),
                               {"order": stone["nivoda_order"]}))
     elif what == "rebuild":
-        for ev in rt.builder.retry(stone_id):
-            stone = rt.engine.transition(rt.repo.get_stone(stone_id), ev)
+        check = rt.builder.check(stone)
+        if not check.ok:
+            log.warning("Paquete incompleto para %s", stone["nivoda_order"])
+            flash(f"No se pudo armar el paquete. {check.reason}", "error")
+            return redirect(url_for(".detail", stone_id=stone_id))
+        try:
+            for ev in rt.builder.retry(stone_id):
+                stone = rt.engine.transition(rt.repo.get_stone(stone_id), ev)
+        except PackageError:
+            log.exception("No se pudo armar el paquete para %s", stone["nivoda_order"])
+            flash("No se pudo armar el paquete. Revisa los documentos adjuntos e intenta de nuevo.", "error")
+            return redirect(url_for(".detail", stone_id=stone_id))
     elif what == "request_art54":
         rt.repo.update_stone(stone_id, {"art54_requested": True})
     elif what == "refresh_fedex":

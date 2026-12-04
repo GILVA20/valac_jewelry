@@ -1,4 +1,5 @@
 import io
+import logging
 import re
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -9,6 +10,7 @@ from flask import Flask
 from flask_login import LoginManager, UserMixin
 
 from valac_imports.config import load_settings
+from valac_imports.documents.package import PackageError
 from valac_imports.domain import states as S
 from valac_imports.integrations.notify import Notifier
 from valac_imports.integrations.repository import InMemoryRepo
@@ -118,6 +120,84 @@ def test_detail_unknown_id_404(client):
 def test_post_without_csrf_is_rejected(client, demo):
     sid = _id(demo, "385527340823")
     assert client.post(f"/admin/envios/{sid}/action", data={"what": "mark_sent"}).status_code == 400
+
+
+@pytest.mark.parametrize("status", [S.AT_CUSTOMS, S.CUSTOMS_HOLD, S.DOCS_PENDING])
+def test_rebuild_reports_missing_documents_without_success(client, demo, status):
+    sid = _id(demo, "385753121814")
+    demo.repo.update_stone(sid, {"status": status})
+    before = demo.repo.list_documents(sid)
+    token = _csrf(client, f"/admin/envios/{sid}")
+    response = client.post(f"/admin/envios/{sid}/action", follow_redirects=True,
+                           data={"csrf_token": token, "what": "rebuild"})
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "No se pudo armar el paquete" in html
+    assert "Falta: factura comercial" in html
+    assert "Hecho. Estado:" not in html
+    assert demo.repo.get_stone(sid)["status"] == status
+    assert demo.repo.list_documents(sid) == before
+
+
+def test_rebuild_reports_package_error(client, demo, monkeypatch):
+    sid = _id(demo, "385527340823")
+    token = _csrf(client, f"/admin/envios/{sid}")
+
+    def fail_retry(stone_id):
+        raise PackageError("faltan documentos obligatorios")
+
+    monkeypatch.setattr(demo.builder, "retry", fail_retry)
+    response = client.post(f"/admin/envios/{sid}/action", follow_redirects=True,
+                           data={"csrf_token": token, "what": "rebuild"})
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "No se pudo armar el paquete" in html
+    assert "Hecho. Estado:" not in html
+
+
+def test_rebuild_complete_package_still_succeeds(client, demo):
+    sid = _id(demo, "385527340823")
+    token = _csrf(client, f"/admin/envios/{sid}")
+    response = client.post(f"/admin/envios/{sid}/action", follow_redirects=True,
+                           data={"csrf_token": token, "what": "rebuild"})
+    assert response.status_code == 200
+    assert "Hecho. Estado: En aduana" in response.get_data(as_text=True)
+    assert any(d["kind"] == "zip_package" for d in demo.repo.list_documents(sid))
+
+
+def test_upload_proforma_keeps_invoice_missing(client, demo):
+    sid = _id(demo, "385753121814")
+    token = _csrf(client, f"/admin/envios/{sid}")
+    response = client.post(f"/admin/envios/{sid}/upload", follow_redirects=True,
+                           content_type="multipart/form-data", data={
+                               "csrf_token": token, "kind": "proforma",
+                               "file": (io.BytesIO(b"%PDF-1.4 dummy"), "proforma.pdf"),
+                           })
+    assert response.status_code == 200
+    assert "Proforma guardado" in response.get_data(as_text=True)
+    assert any(d["kind"] == "proforma" for d in demo.repo.list_documents(sid))
+    assert "factura comercial" in demo.builder.check(demo.repo.get_stone(sid)).missing
+
+
+@pytest.mark.parametrize("logger_name", ["hpack.hpack", "httpcore.http2", "httpx"])
+def test_service_client_prevents_transport_debug_leaks(settings, monkeypatch, caplog, logger_name):
+    from valac_imports.integrations import supabase_client
+
+    client = object()
+    monkeypatch.setattr(supabase_client, "_client", lambda *_: client)
+    caplog.set_level(logging.DEBUG)
+    for name in ("hpack", "httpcore", "httpx", logger_name):
+        caplog.set_level(logging.NOTSET, logger=name)
+    configured = replace(settings, supabase_url="https://example.invalid",
+                         supabase_service_role_key="synthetic-service-credential")
+    assert supabase_client.service_client(configured) is client
+    logger = logging.getLogger(logger_name)
+    logger.debug("authorization: Bearer synthetic-credential-marker")
+    logger.info("GET https://example.invalid/private-resource")
+    logger.warning("Transport warning remains visible")
+    assert "synthetic-credential-marker" not in caplog.text
+    assert "/private-resource" not in caplog.text
+    assert "Transport warning remains visible" in caplog.text
 
 
 def test_upload_receipt_records_payment(client, demo):

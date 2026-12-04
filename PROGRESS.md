@@ -1,5 +1,17 @@
 # PROGRESS.md: valac-imports
 
+## Preparacion para main / Heroku (4 dic 2026)
+
+- Gil autoriza integrar y publicar en `main`; el despliegue lo ejecuta el mismo. No se cambian buildpacks, configuracion de Heroku, planes ni cantidad de dynos. El proceso `worker` declarado en `Procfile` no se escala.
+- Dependencias de imports declaradas en `requirements.txt`: APScheduler, docxtpl, python-docx, pypdf y google-auth-oauthlib. Se conserva Python 3.12 y el arranque Gunicorn existente.
+- Validacion previa a integracion: 263 tests pasan y 1 omitido por LibreOffice; `pip check` sin conflictos en el entorno aislado. Sintaxis Python 3.12 validada en 54 archivos; la ejecucion fue en Python 3.14, no una certificacion del build de Heroku.
+- Logging de transporte limitado a WARNING tanto al importar la app Flask como al crear el cliente privado. El arranque ya no configura DEBUG global.
+- Rearmar un paquete incompleto muestra los faltantes sin HTTP 500 ni mensaje de exito. Se permite adjuntar una proforma sin usarla para sustituir facturas obligatorias.
+- Sin un worker en ejecucion no hay polls ni digest automaticos. Se puede mantener el worker local o usar las acciones manuales del dashboard; no se inicia un scheduler dentro del proceso web.
+- Heroku usa `heroku-24` con `heroku/python`: el Dockerfile no se usa en ese despliegue. Generar cartas PDF requiere `soffice`; no se instala ni se da por disponible con este cambio.
+- La recuperacion historica compartida llego a descargar 175 correos y reporto un enlace `url_not_allowed`, pero no incluye resumen final. No se puede afirmar que termino ni que recupero todos los PDF. Los dominios no verificados siguen bloqueados.
+- No se invalido, roto ni modifico ninguna credencial. La clave expuesta en logs sigue pendiente de revocacion por el propietario; suprimir DEBUG no la invalida.
+
 ## Actualización: documentos y dashboard (4 dic 2026)
 
 - El rastreo 17TRACK se validó con una guía real y se publicó en `origin/fecture/CreateDiamondTracker` hasta `9c7cbd7`, por autorización expresa de Gil. No se desplegó Heroku.
@@ -54,7 +66,7 @@ $env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py                
 ## Decisiones globales
 
 - **Dónde vive:** el repo es la app Flask de VALAC → paquete autocontenido `valac_imports/`. Fuera de él solo cambia: registro del blueprint en `valac_jewelry/__init__.py`, `requirements.txt`, `Procfile` (`worker`), `.gitignore` y `migrations/010_imports_schema.sql`.
-- **Branch:** `fecture/CreateDiamondTracker` (decisión de Gil). El 4 dic autorizó publicar el cierre de rastreo antes de implementar documentos/dashboard; no hacer push a `main` ni al remoto de Heroku.
+- **Branch:** desarrollo en `fecture/CreateDiamondTracker`. El 4 dic Gil autorizo integrar y publicar en `main`; el mismo hara el despliegue. No hacer push al remoto de Heroku ni activar dynos.
 - **Arnés:** agente de VS Code (no Claude Code).
 - **Seguimiento FedEx:** FedEx no manda correos de rastreo. La Track API oficial exige un número de cuenta de envío FedEx (Gil no tiene) y fedex.com bloquea navegadores automatizados (Akamai → falso "can't find that tracking number"; probado con Playwright y Chrome real). Por eso, por defecto (`FEDEX_TRACKER=17track`), `integrations/track17.py` usa la API de 17TRACK (carrier FedEx = 100003): registra cada guía una vez y lee sus eventos, que traen el texto original de FedEx, así que `fedex_rules` aplica igual. 17TRACK refresca cada 6–12 h (aceptado por Gil); el poll local lee cada 20 min de la aduana a la entrega (2 h antes) sin gastar cupo. `FEDEX_TRACKER=api` vuelve a la API oficial sin cambiar nada más. `stones` guarda `last_scan_desc`, `last_scan_location`, `last_scan_at` y `estimated_delivery` para mostrar dónde va cada guía.
 

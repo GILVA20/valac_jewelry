@@ -6,6 +6,8 @@ Orden sugerido. Cada punto trae el paso exacto.
 
 Ver `AUDIT.md` §6. Haz el repo privado (GitHub → Settings → General → Danger Zone → *Change visibility*) y rota `MP_ACCESS_TOKEN`, `MAIL_PASSWORD`, `ADMIN_PASSWORD`, `SECRET_KEY` y `ClientSecretMercadoLibre`.
 
+El 4 dic se compartio un log HTTP/2 con una clave `service_role` completa. No se modifico ninguna credencial. La invalidacion de la clave expuesta sigue pendiente del propietario; el codigo ahora suprime esos logs, pero eso no revoca la clave.
+
 ## 2. Gmail OAuth → `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`
 
 1. https://console.cloud.google.com → crea o elige un proyecto (p. ej. `valac-imports`).
@@ -53,9 +55,11 @@ Ver `AUDIT.md` §6. Haz el repo privado (GitHub → Settings → General → Dan
 - **Datos del importador** en `.env` (para la carta, el .zip y el correo): `IMPORTER_NAME`, `IMPORTER_RFC`, `IMPORTER_PLACE` (p. ej. "Progreso de Obregón, Hidalgo"). Opcional: `SIMPLIFIED_LIMIT_USD` (límite vigente del despacho simplificado) y `FEDEX_REPLY_TO`.
 - **Revisa el texto de la carta** (`valac_imports/documents/templates/carta_art54.docx`): es un borrador mío. Si tienes tu plantilla, reemplázala conservando los marcadores `{{ … }}` (lista en `scripts/make_art54_template.py`).
 - **Worker en el host:** el `Procfile` ya tiene `worker:`. Escálalo (1 instancia) solo después de los puntos 2–4; sin `SUPABASE_SERVICE_ROLE_KEY` sale con código 2.
+- **Decision de despliegue (4 dic):** no activar dynos adicionales ni cambiar buildpacks. El dashboard funciona en el proceso web existente; los polls y el digest requieren conservar un worker local o habilitarlo por separado en el futuro.
 - **Borradores en Gmail:** cuando quieras que el sistema los cree, agrega `ALLOW_GMAIL_DRAFTS=1` (requiere el scope `gmail.compose`, que ya pide `gmail_auth`).
 - **ntfy:** instala la app ntfy en el celular, suscríbete a un topic largo y aleatorio y ponlo en `NTFY_TOPIC`. Deja `NOTIFY_DRY_RUN=1` hasta probar.
 - **LibreOffice** (carta en PDF): `winget install TheDocumentFoundation.LibreOffice`.
+- **LibreOffice en Heroku:** el stack actual es `heroku-24` con `heroku/python`; no ejecuta el Dockerfile. Las cartas PDF necesitan `soffice` en el host. Este despliegue conserva los buildpacks existentes y no instala paquetes del sistema.
 - **Docker:** no está instalado; el `Dockerfile` no se verificó.
 - **BBVA:** activa las notificaciones por correo de transferencias internacionales; con el primer correo se escribe el parser `bbva_transfer`.
 - **Archivos reales** (INE, CSF, `firma.png`): súbelos desde `/admin/envios/config`. No se buscan identificaciones en correos ni en adjuntos del chat. INE/CSF se pueden descargar desde la biblioteca admin y se reutilizan en los paquetes; la firma no se expone para descarga.

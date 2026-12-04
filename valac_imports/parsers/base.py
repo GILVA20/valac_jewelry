@@ -89,24 +89,44 @@ def optional_money(pattern: re.Pattern | str, text: str) -> Decimal | None:
 
 
 def parse_date_dmy(raw: str | None) -> date | None:
+    """'30/11/2026', '30-11-2026', '2026-11-30' o '30 Nov 2026' (formato de los PDF de Nivoda)."""
     if not raw:
         return None
-    for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"):
+    text = " ".join(raw.split())
+    for fmt in ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%d %b %Y", "%d %B %Y"):
         try:
-            return datetime.strptime(raw.strip(), fmt).date()
+            return datetime.strptime(text, fmt).date()
         except ValueError:
             continue
     raise ParseError(f"fecha inválida: {raw!r}")
 
 
 # Patrones compartidos
+DATE_PATTERN = r"\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}"
 ORDER_RE = re.compile(r"\b(NIV-\d{4}-\d+(?:-\d+)?)\b")
+ITEM_REF_RE = re.compile(r"\b(NIV-\d{4}-\d+-\d+)\b")
 INVOICE_RE = re.compile(r"\b(NL-\d{6,})\b")
 COMMERCIAL_INVOICE_RE = re.compile(r"\b(NL-MX\d{6,})\b")
 PROFORMA_RE = re.compile(r"\b(PF-\d{6,})\b")
 CERT_RE = re.compile(r"\b(GIA|IGI|HRD)\s*(?:#|No\.?|:)?\s*(LG\d{6,}|\d{6,12})\b")
 TRACKING_IN_TEXT_RE = re.compile(r"(?<!\d)(\d{8,15})(?!\d)")
 NIVODA_SENDER = re.compile(r"@nivoda\.com$")
+
+
+def item_refs(text: str) -> list[str]:
+    """Referencias de artículo (NIV-AAMM-XXXXXXXX-N): una por piedra, sin repetir."""
+    return list(dict.fromkeys(ITEM_REF_RE.findall(text)))
+
+
+def order_key(text: str) -> str | None:
+    """Referencia de artículo si existe; si no, el número de pedido."""
+    refs = item_refs(text)
+    return refs[0] if refs else optional(ORDER_RE, text)
+
+
+def links(text: str) -> dict:
+    cert = CERT_RE.search(text)
+    return {"order": order_key(text), "cert": cert.group(2) if cert else None}
 
 
 _REGISTRY: list[Parser] = []

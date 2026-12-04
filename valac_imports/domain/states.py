@@ -46,6 +46,9 @@ SHIPPED_EVT = "SHIPPED"
 TRACKING_CHANGED = "TRACKING_CHANGED"
 FEDEX_REQUEST = "FEDEX_REQUEST"
 PAYMENT_SENT = "PAYMENT_SENT"
+PAYMENT_CONFIRMED = "PAYMENT_CONFIRMED"  # "Pedido de Nivoda: Pago recibido"
+HUB_SHIPPED = "HUB_SHIPPED"  # tramo proveedor → oficina Nivoda Amsterdam (no es guía FedEx)
+HUB_ARRIVED = "HUB_ARRIVED"  # llegó a la oficina de Amsterdam
 DOCS_SENT_EVT = "DOCS_SENT"
 ORDER_CANCELLED = "ORDER_CANCELLED"
 PACKAGE_INCOMPLETE = "PACKAGE_INCOMPLETE"
@@ -76,6 +79,8 @@ _FEDEX_TARGETS = {
 def _build_transitions() -> dict[tuple[str, str], str]:
     t: dict[tuple[str, str], str] = {
         (ORDERED, INVOICE_PAID): PAID,
+        (ORDERED, PAYMENT_CONFIRMED): PAID,
+        (QC_PENDING, PAYMENT_CONFIRMED): PAID,
         (ORDERED, SHIPPED_EVT): SHIPPED,
         (PAID, SHIPPED_EVT): SHIPPED,
         (ORDERED, QC_ACTION): QC_PENDING,

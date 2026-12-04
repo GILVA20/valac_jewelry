@@ -181,9 +181,12 @@ def test_gmail_client_create_draft_sends_raw_and_thread():
         def create(self, userId, body):
             calls["body"] = body
             return self
-        def execute(self): return {"id": "d1"}
+        def execute(self, **kw):
+            calls["execute_kw"] = kw
+            return {"id": "d1"}
 
-    GmailClient(Svc(), allow_drafts=True).create_draft(b"MIME", "t1")
+    GmailClient(Svc(), allow_drafts=True, min_interval=0).create_draft(b"MIME", "t1")
+    assert calls["execute_kw"] == {"num_retries": 7}
     assert calls["body"]["message"]["threadId"] == "t1"
     assert base64.urlsafe_b64decode(calls["body"]["message"]["raw"]) == b"MIME"
 

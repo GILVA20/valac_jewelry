@@ -46,6 +46,9 @@ RULES: tuple[Rule, ...] = (
          _re(r"international shipment release[\s\-–—]*import\b(?![\s\-–—]*pending)|\breleased\b|liberado|"
              r"liberacion internacional .*importacion")),
     Rule(S.FX_AT_CUSTOMS, frozenset({"CP"}), _re(r"clearance in progress|despacho en proceso")),
+    # Texto que Nivoda reenvía en "Actualización de envío" (dic 2026).
+    Rule(S.FX_AT_CUSTOMS, pattern=_re(r"awaiting (?:customs )?clearance|arrived at the destination|"
+                                      r"en espera de(?:l)? despacho")),
     Rule(S.FX_AT_CUSTOMS, frozenset({"AR", "AF", "FD", "SF", "PL"}),
          _re(r"arrived at|at destination sort facility|llego a|en instalaciones"), at_customs_city=True),
     Rule(S.FX_AT_CUSTOMS, pattern=_re(r"at destination sort facility")),

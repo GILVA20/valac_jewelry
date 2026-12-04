@@ -1,6 +1,7 @@
 """Reconstruye las piedras a partir de correos históricos.
 
     python -m valac_imports.scripts.backfill --dry-run --since 2026-11-01
+    python -m valac_imports.scripts.backfill --dry-run --source dump      # correos guardados por dump_emails
     python -m valac_imports.scripts.backfill --dry-run --source fixtures
 
 --dry-run: todo en memoria; no escribe en Supabase, Storage ni manda alertas.
@@ -18,26 +19,39 @@ from valac_imports.integrations.repository import InMemoryRepo, Repository
 from valac_imports.jobs.engine import CollectingAlerts, Engine, days_in_state
 
 
+def _progress(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
+
+
 def gmail_emails(settings, since: date, max_results: int):
     from valac_imports.integrations.gmail_client import GmailClient
 
     client = GmailClient.from_settings(settings)
     query = f"from:(nivoda.com OR fedex.com) after:{since:%Y/%m/%d}"
-    sent_q = f"in:sent after:{since:%Y/%m/%d} has:attachment"
+    sent_q = f"in:sent to:fedex.com after:{since:%Y/%m/%d} has:attachment"
+    _progress("Buscando correos en Gmail…")
     ids = list(dict.fromkeys(client.list_message_ids(query, max_results)
                              + client.list_message_ids(sent_q, max_results)))
-    emails = [client.get_email(i) for i in ids]
+    emails = []
+    for i, mid in enumerate(ids, 1):
+        emails.append(client.get_email(mid))
+        if i % 10 == 0 or i == len(ids):
+            _progress(f"  descargados {i}/{len(ids)}")
     return sorted(emails, key=lambda e: e.date), client.get_attachment
 
 
-def run(repo: Repository, emails, engine: Engine, fetch=None) -> dict:
+def run(repo: Repository, emails, engine: Engine, fetch=None, verbose: bool = True) -> dict:
     counts: dict[str, int] = {}
     errors = []
-    for email in emails:
+    marks = {"ok": "✓", "ignored": "·", "error": "✗", "skipped": "="}
+    for i, email in enumerate(emails, 1):
         res = engine.process_email(email, fetch)
         counts[res.result] = counts.get(res.result, 0) + 1
         if res.result == "error":
             errors.append(f"{email.date:%Y-%m-%d} {email.subject}: {res.error}")
+        if verbose:
+            _progress(f"[{i:>3}/{len(emails)}] {marks.get(res.result, '?')} {email.date:%Y-%m-%d} "
+                      f"{(res.parser or '-'):<26} {email.subject[:70]}")
     return {"counts": counts, "errors": errors}
 
 
@@ -58,17 +72,24 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--since", type=date.fromisoformat, default=date(2026, 11, 1))
-    ap.add_argument("--source", choices=("gmail", "fixtures"), default="gmail")
+    ap.add_argument("--source", choices=("gmail", "dump", "fixtures"), default="gmail",
+                    help="dump = correos ya guardados por dump_emails (sin llamar a Gmail)")
     ap.add_argument("--max", type=int, default=500)
+    ap.add_argument("-q", "--quiet", action="store_true", help="sin línea por correo")
     args = ap.parse_args(argv)
     settings = load_settings()
 
     fetch = None
     try:
-        if args.source == "fixtures":
+        if args.source in ("fixtures", "dump"):
             from valac_imports.scripts.fixtures import load_dir
 
-            emails = [e for e in load_dir() if e.date.date() >= args.since]
+            root = settings.local_storage_dir / "real_emails" if args.source == "dump" else None
+            if root is not None and not root.is_dir():
+                print("ERROR: no hay correos guardados; corre antes "
+                      "python -m valac_imports.scripts.dump_emails", file=sys.stderr)
+                return 2
+            emails = [e for e in (load_dir(root) if root else load_dir()) if e.date.date() >= args.since]
         else:
             emails, fetch = gmail_emails(settings, args.since, args.max)
         if args.dry_run:
@@ -85,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
 
     alerts = CollectingAlerts()
     engine = Engine(repo, alerts, customs_port=settings.customs_port)
-    summary = run(repo, emails, engine, fetch)
+    summary = run(repo, emails, engine, fetch, verbose=not args.quiet)
     mode = "DRY-RUN (nada se escribió)" if args.dry_run else "escrito en Supabase"
     print(f"{len(emails)} correo(s) desde {args.since} · {summary['counts']} · {mode}\n")
     print(render(repo))

@@ -1,18 +1,36 @@
-"""Envíos de Nivoda: confirmación directa, actualización FedEx y cambio de guía."""
+"""Envíos de Nivoda.
+
+- "Confirmación de envío directo - DD-MM-AAAA <guía FedEx>" → SHIPPED (guía final).
+- "Actualización de envío de Nivoda - FEDEX <guía>" → SHIPPED + estatus de FedEx
+  citado entre comillas ("…awaiting customs clearance…"), clasificado con fedex_rules.
+- "Confirmación de envío internacional - … <código>" → HUB_SHIPPED: tramo a la oficina
+  de Amsterdam (Ferrari, Malca-Amit…). NO es guía FedEx: no se rastrea con la API.
+- "En oficina de Nivoda Amsterdam" → HUB_ARRIVED.
+- "Cambio de número de seguimiento - A a B" → TRACKING_CHANGED.
+- "Orden de compra de Nivoda no disponible" → ORDER_CANCELLED.
+"""
 from __future__ import annotations
 
 import re
 
 from valac_imports.domain import states
+from valac_imports.domain.fedex_rules import classify_scan
 from valac_imports.domain.models import Email, Event
 from valac_imports.parsers.base import (
-    CERT_RE, NIVODA_SENDER, ORDER_RE, Parser, optional, parse_date_dmy, register,
+    NIVODA_SENDER, Parser, item_refs, links, optional, parse_date_dmy, register,
 )
 
+CARRIER_RE = re.compile(r"c[oó]digo de seguimiento de ([A-Za-z][\w&.-]*(?: [A-Z][\w-]*)?)\s*:", re.IGNORECASE)
+ETA_RE = re.compile(r"fecha de entrega (?:final )?estimada(?: final)? es\s*(\d{1,2}-\d{1,2}-\d{4})", re.IGNORECASE)
+QUOTED_STATUS_RE = re.compile(r"[\"“]([^\"”]{15,400})[\"”]")
 
-def _links(body: str) -> dict:
-    cert = CERT_RE.search(body)
-    return {"order": optional(ORDER_RE, body), "cert": cert.group(2) if cert else None}
+
+def per_item(parser: Parser, email: Email, type_: str, data: dict) -> list[Event]:
+    """Un evento por referencia de artículo (varias piedras pueden venir en el mismo correo)."""
+    refs = item_refs(email.body)
+    if len(refs) <= 1:
+        return [parser.event(email, type_, {**links(email.body), **data})]
+    return [parser.event(email, type_, {"order": r, "cert": None, **data}, suffix=f":{r}") for r in refs]
 
 
 @register
@@ -23,8 +41,9 @@ class NivodaShipDirectParser(Parser):
 
     def parse(self, email: Email) -> list[Event]:
         m = self.subject_match(email)
-        data = {"tracking": m.group(2), "ship_date": parse_date_dmy(m.group(1)), **_links(email.body)}
-        return [self.event(email, states.SHIPPED_EVT, data)]
+        data = {"tracking": m.group(2), "ship_date": parse_date_dmy(m.group(1)),
+                "eta": parse_date_dmy(optional(ETA_RE, email.body))}
+        return per_item(self, email, states.SHIPPED_EVT, data)
 
 
 @register
@@ -34,8 +53,39 @@ class NivodaShipUpdateParser(Parser):
     subject_pattern = re.compile(r"^Actualizaci[oó]n de env[ií]o de Nivoda - FEDEX (\d{8,15})\b")
 
     def parse(self, email: Email) -> list[Event]:
+        tracking = self.subject_match(email).group(1)
+        events = per_item(self, email, states.SHIPPED_EVT, {"tracking": tracking})
+        quoted = QUOTED_STATUS_RE.search(email.body)
+        if quoted:
+            status = quoted.group(1).strip()
+            fx = classify_scan("", status, "", "", None)
+            if fx != states.FX_UNMAPPED:
+                events.append(self.event(email, fx, {"tracking": tracking, "description": status,
+                                                     "via": "nivoda"}, suffix=":status"))
+        return events
+
+
+@register
+class NivodaShipInternationalParser(Parser):
+    name = "nivoda_ship_international"
+    sender_pattern = NIVODA_SENDER
+    subject_pattern = re.compile(r"^Confirmaci[oó]n de env[ií]o internacional - ([\d-]+) (\S+)")
+
+    def parse(self, email: Email) -> list[Event]:
         m = self.subject_match(email)
-        return [self.event(email, states.SHIPPED_EVT, {"tracking": m.group(1), **_links(email.body)})]
+        data = {"hub_tracking": m.group(2), "carrier": optional(CARRIER_RE, email.body),
+                "eta": parse_date_dmy(optional(ETA_RE, email.body))}
+        return per_item(self, email, states.HUB_SHIPPED, data)
+
+
+@register
+class NivodaHubArrivalParser(Parser):
+    name = "nivoda_hub_arrival"
+    sender_pattern = NIVODA_SENDER
+    subject_pattern = re.compile(r"^En oficina de Nivoda", re.IGNORECASE)
+
+    def parse(self, email: Email) -> list[Event]:
+        return per_item(self, email, states.HUB_ARRIVED, {"eta": parse_date_dmy(optional(ETA_RE, email.body))})
 
 
 @register
@@ -46,5 +96,15 @@ class NivodaTrackingChangeParser(Parser):
 
     def parse(self, email: Email) -> list[Event]:
         m = self.subject_match(email)
-        data = {"old_tracking": m.group(1), "tracking": m.group(2), **_links(email.body)}
-        return [self.event(email, states.TRACKING_CHANGED, data)]
+        return per_item(self, email, states.TRACKING_CHANGED,
+                        {"old_tracking": m.group(1), "tracking": m.group(2)})
+
+
+@register
+class NivodaUnavailableParser(Parser):
+    name = "nivoda_unavailable"
+    sender_pattern = NIVODA_SENDER
+    subject_pattern = re.compile(r"^Orden de compra de Nivoda no disponible", re.IGNORECASE)
+
+    def parse(self, email: Email) -> list[Event]:
+        return per_item(self, email, states.ORDER_CANCELLED, {"reason": "Nivoda: diamante no disponible"})

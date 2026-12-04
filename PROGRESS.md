@@ -58,6 +58,18 @@ $env:IMPORTS_DEMO='1'; .\venv\Scripts\python.exe run_waitress.py                
   - Una factura distinta a la ya registrada en la piedra es `error` (posible pago partido o correo cruzado: lo revisa Gil).
   - **Factura Nivoda (formato real, captura del 3 dic):** el cuerpo solo dice "Factura Pagada" + número NL-; el pedido, el certificado y el total vienen **en el PDF adjunto** (`NL-<n>.pdf`). `nivoda_invoice` y `nivoda_proforma` tienen `wants_attachments=True`: el engine baja los PDF por la API de Gmail antes de parsear y lee cuerpo + texto del PDF (`pypdf`). El monto es opcional (si no aparece no se inventa; solo no se compara). Si el PDF no trae pedido ni certificado, el correo queda en `error` para revisión. El enlace "ver en línea" no se usa: el adjunto basta y evita depender de la sesión de Nivoda. La API GraphQL de Nivoda (inventario, holds y pedidos) no documenta descarga de facturas.
 
+## Ajuste con correos reales (4 dic 2026)
+
+Con Gmail conectado, `dump_emails` guardó 121 correos reales en `tmp_imports/real_emails/` (ignorado por git; tiene datos personales). Hallazgos y cambios:
+- **Identidad de la piedra:** referencia de artículo `NIV-AAMM-XXXXXXXX-N` (los correos mezclan pedido con y sin `-N`; `Engine.find_order` resuelve ambos sin adivinar si hay varias piedras).
+- **Alta de piedras:** además de "Orden de compra", llegan "Solicitud de pedido de pago anticipado recibida" y "NIV-… - Confirmación". Los PDF de proforma/factura traen el detalle y el origen ("Natural Diamond" / "CVD Labgrown Diamond"), que confirma o completa el origen del certificado (IGI sin `LG` ya no queda sin origen).
+- **Nuevos parsers:** `nivoda_payment_received` (PAID), `nivoda_unavailable` (CANCELLED), `nivoda_ship_international` y `nivoda_hub_arrival` (tramo a Amsterdam con Ferrari/Malca-Amit: **no es guía FedEx**, solo historial y "dónde va").
+- **Cambio de número de seguimiento:** solo reemplaza la guía si la vieja era la guía FedEx de la piedra (Nivoda también cambia códigos del tramo a Amsterdam).
+- **Rastreo sin API:** "Actualización de envío … FEDEX" trae el estatus de FedEx entre comillas ("awaiting customs clearance") → se clasifica con `fedex_rules`. El correo de FedEx "FDX AWB R /// <guía>" con "arribo de la guía a Toluca" → `AT_CUSTOMS` (dispara el paquete) + requerimiento.
+- **Recordatorio de pago:** refiere la proforma `PF-…`, no la factura.
+- **Acción tras responder:** si Gil responde con adjuntos en el hilo después de un requerimiento de FedEx, se limpia la acción.
+- **Gmail:** throttle 0.2 s + reintentos (cuota por minuto); `backfill` muestra avance por correo y acepta `--source dump` (sin llamar a Gmail).
+- Tests con formato real anonimizado en `tests/imports/fixtures_real/`.
 ## Fase 2: documentos y paquete ✅
 
 - Hecho: `documents/intake.py` (clasifica adjuntos por nombre, guarda en Storage `stones/<pedido>/<tipo>/…` y registra en `documents`), `domain/rules.py` (`package_ready()`, `describe()`), `documents/package.py` (.zip determinista + `DESCRIPCION.txt` + comprobantes unidos con `pypdf`), `jobs/build_package.py`.

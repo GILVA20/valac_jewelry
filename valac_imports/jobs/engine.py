@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Callable, Protocol
 
@@ -122,9 +122,29 @@ class Engine:
         return ProcessResult("ok", parser.name, list(dict.fromkeys(stone_ids)))
 
     # ------------------------------------------------------------ resolución
+    def find_order(self, value: str | None) -> dict | None:
+        """Busca por referencia de artículo (NIV-…-N) o número de pedido (NIV-…).
+
+        Con referencia de artículo: exacta, o la piedra guardada con el pedido base.
+        Con pedido base: la única piedra de ese pedido (si hay varias, no adivina).
+        """
+        if not value:
+            return None
+        stone = self.repo.find_stone("nivoda_order", value)
+        if stone:
+            return stone
+        parts = value.split("-")
+        if len(parts) == 4:
+            return self.repo.find_stone("nivoda_order", "-".join(parts[:3]))
+        matches = [s for s in self.repo.list_stones() if s["nivoda_order"].startswith(value + "-")]
+        return matches[0] if len(matches) == 1 else None
+
     def resolve(self, data: dict) -> dict | None:
         r = self.repo
-        for field_name, key in (("nivoda_order", "order"), ("nivoda_invoice", "invoice"),
+        stone = self.find_order(data.get("order"))
+        if stone:
+            return stone
+        for field_name, key in (("nivoda_invoice", "invoice"),
                                 ("tracking_number", "tracking"), ("tracking_number", "old_tracking"),
                                 ("cert_number", "cert"), ("proforma", "proforma")):
             stone = r.find_stone(field_name, data.get(key))
@@ -151,7 +171,13 @@ class Engine:
         if handler is not None:
             return handler(ev)
         stone = self._require_stone(ev)
-        return [self.transition(stone, ev)]
+        extra = {}
+        if ev.type.startswith("FX_") and ev.source == "gmail" and ev.data.get("description"):
+            # Estatus de FedEx que llega por correo (Nivoda o FedEx): sirve de rastreo sin API.
+            last = stone.get("last_scan_at")
+            if last is None or (ev.occurred_at and ev.occurred_at >= last):
+                extra = {"last_scan_desc": ev.data["description"][:200], "last_scan_at": ev.occurred_at}
+        return [self.transition(stone, ev, extra)]
 
     def transition(self, stone: dict, ev: Event, extra: dict | None = None) -> dict:
         """Registra el evento y aplica TRANSITIONS. Sin transición válida: solo registro."""
@@ -208,7 +234,7 @@ class Engine:
             "price_usd": d["price_usd"], "shipping_usd": d["shipping_usd"],
             "invoice_total": d["invoice_total"],
         }
-        stone = self.repo.find_stone("nivoda_order", d["order"])
+        stone = self.find_order(d["order"])
         if stone is None:
             stone = self.repo.create_stone({
                 "nivoda_order": d["order"], **fields, "customs_port": self.customs_port,
@@ -220,8 +246,17 @@ class Engine:
             return [stone]
         # Pedido repetido: solo completa campos vacíos, nunca sobrescribe.
         missing = {k: v for k, v in fields.items() if stone.get(k) is None and v is not None}
-        self.repo.add_event(stone["id"], ev.type, stone["status"], None, ev.source, ev.ref_id,
-                            _json({"order": d["order"], "duplicate": True}), ev.occurred_at)
+        warnings = [w for w in (stone.get("warnings") or [])
+                    if not (missing.get("origin") and w.startswith("origen sin confirmar"))]
+        for key in ("origin", "cert_number", "carat"):
+            if stone.get(key) is not None and fields.get(key) is not None and stone[key] != fields[key]:
+                warnings.append(f"{key}: {stone[key]} en un correo, {fields[key]} en otro (revisar)")
+        if warnings != list(stone.get("warnings") or []):
+            missing["warnings"] = warnings
+        recorded = self.repo.add_event(stone["id"], ev.type, stone["status"], None, ev.source, ev.ref_id,
+                                       _json({"order": d["order"], "duplicate": True}), ev.occurred_at)
+        if not recorded:
+            return [stone]
         return [self.repo.update_stone(stone["id"], missing) if missing else stone]
 
     def _on_proforma_issued(self, ev: Event) -> list[dict]:
@@ -257,13 +292,14 @@ class Engine:
 
     def _on_payment_reminder(self, ev: Event) -> list[dict]:
         stone = self._require_stone(ev)
-        stone = self.transition(stone, ev, self._invoice_fields(stone, ev))
-        due = ev.data.get("due_date")
-        if due and stone["status"] in (S.ORDERED, S.QC_PENDING):
-            today = (ev.occurred_at or self.now()).date()
-            if (due - today) <= timedelta(days=2):
-                self.alerts.alert(stone["id"], "invoice_due",
-                                  f"{ev.data['invoice']} vence el {due:%d/%m} (USD {ev.data['amount_pending']}).")
+        extra = self._invoice_fields(stone, ev) if ev.data.get("invoice") else {}
+        stone = self.transition(stone, ev, extra)
+        if stone["status"] in (S.ORDERED, S.QC_PENDING):
+            doc = ev.data.get("invoice") or ev.data.get("proforma")
+            due = ev.data.get("due_date")
+            when = f" (vence el {due:%d/%m})" if due else ""
+            amount = f" USD {ev.data['amount_pending']}" if ev.data.get("amount_pending") else ""
+            self.alerts.alert(stone["id"], "invoice_due", f"Nivoda pide pagar {doc}{amount}{when}.")
         return [stone]
 
     def _on_qc_action(self, ev: Event) -> list[dict]:
@@ -295,15 +331,33 @@ class Engine:
         return [self.transition(stone, ev, extra)]
 
     def _on_tracking_changed(self, ev: Event) -> list[dict]:
+        """Solo cambia la guía si la vieja es la guía FedEx de la piedra.
+
+        Nivoda también cambia códigos del tramo a Amsterdam (Malca-Amit/Ferrari): esos
+        se registran en el historial sin tocar tracking_number.
+        """
         old, new = ev.data["old_tracking"], ev.data["tracking"]
-        stone = self.repo.find_stone("tracking_number", old) or self.resolve(
-            {k: v for k, v in ev.data.items() if k in ("order", "cert")})
+        stone = (self.repo.find_stone("tracking_number", old)
+                 or self.resolve({k: v for k, v in ev.data.items() if k in ("order", "cert")})
+                 or self.repo.find_stone("tracking_number", new))
         if stone is None:
-            if self.repo.find_stone("tracking_number", new):
-                stone = self.repo.find_stone("tracking_number", new)
-            else:
-                raise StoneNotFound(f"no encontré la piedra con la guía {old}")
-        return [self.transition(stone, ev, {"tracking_number": new})]
+            raise StoneNotFound(f"no encontré la piedra con la guía {old}")
+        extra = {"tracking_number": new} if stone.get("tracking_number") == old else {}
+        return [self.transition(stone, ev, extra)]
+
+    def _hub(self, ev: Event, desc: str) -> list[dict]:
+        stone = self._require_stone(ev)
+        extra = {}
+        if not stone.get("tracking_number"):  # aún sin guía FedEx: es lo más reciente que sabemos
+            extra = {"last_scan_desc": desc, "last_scan_location": "Amsterdam, NL", "last_scan_at": ev.occurred_at}
+        return [self.transition(stone, ev, extra)]
+
+    def _on_hub_shipped(self, ev: Event) -> list[dict]:
+        carrier = ev.data.get("carrier") or "transportista"
+        return self._hub(ev, f"En camino a la oficina de Nivoda ({carrier} {ev.data.get('hub_tracking')})")
+
+    def _on_hub_arrived(self, ev: Event) -> list[dict]:
+        return self._hub(ev, "En la oficina de Nivoda en Amsterdam")
 
     def _stones_for_trackings(self, ev: Event) -> list[dict]:
         stones = [s for t in ev.data.get("trackings", []) if (s := self.repo.find_stone("tracking_number", t))]
@@ -330,7 +384,11 @@ class Engine:
     def _on_docs_sent(self, ev: Event) -> list[dict]:
         out = []
         for stone in self._stones_for_trackings(ev):
-            out.append(self.transition(stone, ev, {"fedex_thread_id": ev.data.get("thread_id")}))
+            extra = {"fedex_thread_id": ev.data.get("thread_id")}
+            if stone.get("action_required") and stone["status"] not in S.ACTION_STATES:
+                # Gil respondió en el hilo después del requerimiento de FedEx.
+                extra.update(action_required=False, action_reason=None)
+            out.append(self.transition(stone, ev, extra))
         return out
 
     def _on_order_cancelled(self, ev: Event) -> list[dict]:

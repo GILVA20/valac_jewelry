@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 QUERIES = (
     "from:(nivoda.com OR fedex.com) newer_than:3d",
     "from:bbva newer_than:3d",
-    "in:sent has:attachment newer_than:3d",
+    "in:sent to:fedex.com has:attachment newer_than:3d",
 )
 
 

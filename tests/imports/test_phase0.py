@@ -72,3 +72,24 @@ def test_to_decimal(raw, expected):
 def test_to_decimal_rejects_garbage():
     with pytest.raises(ValueError):
         to_decimal("USD abc")
+
+
+def test_gmail_client_throttles_and_retries():
+    clock = {"t": 0.0}
+    sleeps = []
+
+    class Req:
+        def __init__(self):
+            self.kw = None
+
+        def execute(self, **kw):
+            self.kw = kw
+            return {}
+
+    client = GmailClient(object(), min_interval=0.2, sleep=sleeps.append, clock=lambda: clock["t"])
+    first, second = Req(), Req()
+    client._run(first)
+    clock["t"] += 0.05
+    client._run(second)
+    assert sleeps == [pytest.approx(0.15)]
+    assert first.kw == {"num_retries": 7}

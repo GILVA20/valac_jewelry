@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Iterator
@@ -20,6 +21,8 @@ SCOPE_COMPOSE = "https://www.googleapis.com/auth/gmail.compose"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 
 NIVODA_QUERY = "from:nivoda.com"
+RETRIES = 7          # googleapiclient reintenta 429/5xx/403 rateLimitExceeded con backoff exponencial
+MIN_INTERVAL = 0.2   # segundos entre llamadas: evita agotar la cuota por minuto de Gmail
 DEFAULT_QUERY = "from:(nivoda.com OR fedex.com) newer_than:3d"
 
 
@@ -95,45 +98,59 @@ def _html_to_text(html: str) -> str:
 
 
 class GmailClient:
-    def __init__(self, service, allow_drafts: bool = False):
+    def __init__(self, service, allow_drafts: bool = False, min_interval: float = MIN_INTERVAL,
+                 sleep=time.sleep, clock=time.monotonic):
         self._svc = service
         self._allow_drafts = allow_drafts
+        self._min_interval = min_interval
+        self._sleep = sleep
+        self._clock = clock
+        self._last_call = float("-inf")
+
+    def _run(self, request):
+        wait = self._min_interval - (self._clock() - self._last_call)
+        if wait > 0:
+            self._sleep(wait)
+        try:
+            return request.execute(num_retries=RETRIES)
+        finally:
+            self._last_call = self._clock()
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "GmailClient":
         return cls(build_service(settings), allow_drafts=settings.allow_gmail_drafts)
 
     def profile(self) -> dict:
-        return self._svc.users().getProfile(userId="me").execute()
+        return self._run(self._svc.users().getProfile(userId="me"))
 
     def list_message_ids(self, query: str, max_results: int = 500) -> list[str]:
         ids: list[str] = []
         req = self._svc.users().messages().list(userId="me", q=query, maxResults=min(max_results, 500))
         while req is not None and len(ids) < max_results:
-            resp = req.execute()
+            resp = self._run(req)
             ids.extend(m["id"] for m in resp.get("messages", []))
             req = self._svc.users().messages().list_next(req, resp)
         return ids[:max_results]
 
     def get_subject(self, message_id: str) -> str:
-        msg = self._svc.users().messages().get(
-            userId="me", id=message_id, format="metadata", metadataHeaders=["Subject"]).execute()
+        msg = self._run(self._svc.users().messages().get(
+            userId="me", id=message_id, format="metadata", metadataHeaders=["Subject"]))
         for h in msg.get("payload", {}).get("headers", []):
             if h["name"].lower() == "subject":
                 return h["value"]
         return ""
 
     def get_email(self, message_id: str) -> Email:
-        msg = self._svc.users().messages().get(userId="me", id=message_id, format="full").execute()
+        msg = self._run(self._svc.users().messages().get(userId="me", id=message_id, format="full"))
         return message_to_email(msg)
 
     def get_attachment(self, message_id: str, attachment_id: str) -> bytes:
-        resp = self._svc.users().messages().attachments().get(
-            userId="me", messageId=message_id, id=attachment_id).execute()
+        resp = self._run(self._svc.users().messages().attachments().get(
+            userId="me", messageId=message_id, id=attachment_id))
         return _b64decode(resp["data"])
 
     def thread_messages(self, thread_id: str) -> list[Email]:
-        t = self._svc.users().threads().get(userId="me", id=thread_id, format="full").execute()
+        t = self._run(self._svc.users().threads().get(userId="me", id=thread_id, format="full"))
         return [message_to_email(m) for m in t.get("messages", [])]
 
     def history_message_ids(self, start_history_id: str) -> tuple[list[str], str | None]:
@@ -142,7 +159,7 @@ class GmailClient:
         req = self._svc.users().history().list(userId="me", startHistoryId=start_history_id,
                                                historyTypes=["messageAdded"])
         while req is not None:
-            resp = req.execute()
+            resp = self._run(req)
             latest = resp.get("historyId", latest)
             for h in resp.get("history", []):
                 for added in h.get("messagesAdded", []):
@@ -156,4 +173,4 @@ class GmailClient:
         body: dict = {"message": {"raw": base64.urlsafe_b64encode(raw_mime).decode()}}
         if thread_id:
             body["message"]["threadId"] = thread_id
-        return self._svc.users().drafts().create(userId="me", body=body).execute()
+        return self._run(self._svc.users().drafts().create(userId="me", body=body))

@@ -1,0 +1,148 @@
+"""Correos con el formato real de Nivoda/FedEx (nov–dic 2026, anonimizados)."""
+import json
+from dataclasses import replace
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from valac_imports.domain import states as S
+from valac_imports.integrations.repository import InMemoryRepo
+from valac_imports.jobs.engine import CollectingAlerts, Engine
+from valac_imports.parsers.base import find_parser, parse_date_dmy
+from valac_imports.parsers.fedex_reply import FedexReplyParser
+from valac_imports.scripts.fixtures import _attachment_bytes
+from valac_imports.domain.models import Attachment, Email
+
+FLOW = Path(__file__).parent / "fixtures_real" / "november_flow_realfmt.json"
+
+
+def _emails() -> list[Email]:
+    out = []
+    for raw in json.loads(FLOW.read_text(encoding="utf-8"))["emails"]:
+        atts = tuple(Attachment(a["filename"], "application/pdf", a.get("attachment_id"),
+                                data=_attachment_bytes(a)) for a in raw.get("attachments", []))
+        out.append(Email(raw["message_id"], raw["message_id"], raw["from"], raw["subject"],
+                         datetime.fromisoformat(raw["date"]), raw["plaintextBody"], attachments=atts))
+    return out
+
+
+@pytest.fixture
+def engine():
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    for email in _emails():
+        res = eng.process_email(email)
+        assert res.result == "ok", (email.subject, res.error)
+    return eng
+
+
+def _by_id(message_id):
+    return next(e for e in _emails() if e.message_id == message_id)
+
+
+@pytest.mark.parametrize("message_id,parser", [
+    ("r01-prepay-oval", "nivoda_order"), ("r02-paid-oval", "nivoda_payment_received"),
+    ("r03-unavailable-oval", "nivoda_unavailable"), ("r10-proforma-round", "nivoda_proforma"),
+    ("r11-confirm-round", "nivoda_order"), ("r12-invoice-round", "nivoda_invoice"),
+    ("r13-intl-round", "nivoda_ship_international"), ("r14-change-round", "nivoda_tracking_change"),
+    ("r15-direct-round", "nivoda_ship_direct"), ("r16-update-round", "nivoda_ship_update"),
+])
+def test_real_subjects_route(message_id, parser):
+    assert find_parser(_by_id(message_id)).name == parser
+
+
+def test_proforma_pdf_creates_stone_with_origin_from_pdf():
+    events = find_parser(_by_id("r10-proforma-round")).parse(_by_id("r10-proforma-round"))
+    item, pf = events
+    assert (item.type, pf.type) == (S.ORDER_CREATED, S.PROFORMA_ISSUED)
+    d = item.data
+    assert (d["order"], d["shape"], d["carat"], d["color"], d["clarity"]) == (
+        "NIV-2611-12189431-1", "Round", Decimal("1.58"), "E", "VS1")
+    assert (d["lab"], d["cert"], d["origin"], d["hs_code"]) == ("IGI", "LG847630089", "lab_grown", "7104.91.01")
+    assert (d["price_usd"], d["shipping_usd"], d["invoice_total"]) == (
+        Decimal("151.11"), Decimal("24.99"), Decimal("176.10"))
+    assert (pf.data["proforma"], pf.data["amount"], pf.data["due_date"]) == (
+        "PF-12189431", Decimal("176.10"), date(2026, 12, 1))
+
+
+def test_prepay_request_and_fancy_color():
+    (ev,) = find_parser(_by_id("r01-prepay-oval")).parse(_by_id("r01-prepay-oval"))
+    assert (ev.data["order"], ev.data["price_usd"], ev.data["invoice_total"]) == (
+        "NIV-2611-14767671-1", Decimal("985.40"), Decimal("1010.39"))
+    fancy = _by_id("r01-prepay-oval")
+    body = fancy.body.replace("Oval 0.90ct H SI2", "Oval 0.97ct Fancy Intense Green VS1").replace(
+        "GIA 1569017498", "IGI LG789603906")
+    (ev,) = find_parser(fancy).parse(replace(fancy, body=body))
+    assert (ev.data["color"], ev.data["clarity"], ev.data["origin"]) == ("Fancy Intense Green", "VS1", "lab_grown")
+
+
+def test_month_name_dates():
+    assert parse_date_dmy("26 Nov 2026") == date(2026, 11, 26)
+
+
+def test_real_flow_lab_round(engine):
+    stone = engine.find_order("NIV-2611-12189431")
+    assert stone["nivoda_order"] == "NIV-2611-12189431-1"
+    assert (stone["proforma"], stone["nivoda_invoice"], stone["origin"]) == ("PF-12189431", "NL-306195975", "lab_grown")
+    # El código de Malca-Amit (y su cambio) NO es guía FedEx: no reemplaza la guía final.
+    assert stone["tracking_number"] == "385866802913"
+    # "awaiting customs clearance" reenviado por Nivoda → en aduana, sin API de FedEx.
+    assert stone["status"] == S.AT_CUSTOMS and stone["action_required"]
+    assert "awaiting customs clearance" in stone["last_scan_desc"]
+    path = [e["to_status"] for e in engine.repo.list_events(stone["id"]) if e["to_status"]]
+    assert path == [S.ORDERED, S.PAID, S.SHIPPED, S.AT_CUSTOMS]
+    hub = [e for e in engine.repo.list_events(stone["id"]) if e["event_type"] == S.HUB_SHIPPED]
+    assert hub[0]["payload"]["carrier"] == "Malca-Amit"
+
+
+def test_real_flow_unavailable_oval_is_cancelled(engine):
+    stone = engine.find_order("NIV-2611-14767671-1")
+    path = [e["to_status"] for e in engine.repo.list_events(stone["id"]) if e["to_status"]]
+    assert path == [S.ORDERED, S.PAID, S.CANCELLED]
+
+
+def test_hub_change_before_fedex_does_not_set_tracking():
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    for mid in ("r10-proforma-round", "r13-intl-round", "r14-change-round"):
+        assert eng.process_email(_by_id(mid)).result == "ok"
+    stone = eng.find_order("NIV-2611-12189431-1")
+    assert stone["tracking_number"] is None
+    assert "Malca-Amit 72490807780" in stone["last_scan_desc"]
+
+
+def test_fedex_arrival_mail_moves_to_customs_and_flags_request():
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    stone = eng.repo.create_stone({"nivoda_order": "NIV-2611-15430711-1", "status": S.SHIPPED,
+                                   "tracking_number": "385056996446"})
+    email = Email("f1", "t-fx", "Agente FedEx <agente@fedex.com>", "FDX AWB R /// 385056996446",
+                  datetime(2026, 11, 21, 17, tzinfo=timezone.utc),
+                  "Buen día estimado cliente,\n\nEl motivo de correo es para notificarle el arribo de la guía a "
+                  "Toluca, Debido al tipo de mercancía ... sujeta a la LFPIORPI (Ley Antilavado).\n\n"
+                  "Favor de apoyarme con los siguientes documentos para proceder con su liberación\n  *   INE\n"
+                  "  * CSF actualizada\n  *   Factura o comprobante de pago")
+    assert isinstance(find_parser(email), FedexReplyParser)
+    assert eng.process_email(email).result == "ok"
+    after = eng.repo.get_stone(stone["id"])
+    assert after["status"] == S.AT_CUSTOMS and after["action_required"]
+    assert after["action_reason"].startswith("FedEx pide: El motivo de correo es para notificarle el arribo")
+    # Gil responde con adjuntos → DOCS_SENT y se limpia la acción.
+    sent = Email("s1", "t-fx", "Yo <yo@example.com>", "Re: FDX AWB R /// 385056996446",
+                 datetime(2026, 11, 21, 18, tzinfo=timezone.utc), "Adjunto documentos",
+                 label_ids=("SENT",), attachments=(Attachment("docs.zip", "application/zip"),))
+    assert eng.process_email(sent).result == "ok"
+    after = eng.repo.get_stone(stone["id"])
+    assert after["status"] == S.DOCS_SENT and not after["action_required"]
+
+
+def test_later_fedex_reply_after_docs_sent_flags_again_then_clears():
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    stone = eng.repo.create_stone({"nivoda_order": "NIV-1-1-1", "status": S.DOCS_SENT, "tracking_number": "384986162778"})
+    ask = Email("f2", "t2", "Agente <a@fedex.com>", "Re: 384986162778", datetime(2026, 11, 23, tzinfo=timezone.utc),
+                "Buen día,\nNecesitamos la factura firmada.\n\nEl lun escribió:\n> anterior")
+    eng.process_email(ask)
+    assert eng.repo.get_stone(stone["id"])["action_reason"] == "FedEx pide: Necesitamos la factura firmada."
+    reply = Email("s2", "t2", "Yo <yo@example.com>", "Re: 384986162778", datetime(2026, 11, 23, 2, tzinfo=timezone.utc),
+                  "Adjunto", label_ids=("SENT",), attachments=(Attachment("factura.pdf", "application/pdf"),))
+    eng.process_email(reply)
+    assert not eng.repo.get_stone(stone["id"])["action_required"]

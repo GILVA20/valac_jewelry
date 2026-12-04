@@ -1,0 +1,74 @@
+{
+  "_anonymized": true,
+  "_note": "Formato real (nov-dic 2026). Sin nombre, domicilio ni datos bancarios.",
+  "emails": [
+    {
+      "message_id": "r01-prepay-oval", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Solicitud de pedido de pago anticipado recibida", "date": "2026-11-09T14:06:33+00:00",
+      "plaintextBody": "Orden de compra de Nivoda: NIV-2611-14767671 |\nPedido# NIV-2611-14767671\n|\nNueva orden de pago por adelantado\n|\nEstimado Cliente,\nGracias por su solicitud de pedido.\n|\nDETALLES DEL ARTÍCULO\n|\nOval 0.90ct H SI2 - EX VG None\nReferencia de artículo: NIV-2611-14767671-1 Stock ID: 0C603CCEC\nGIA 1569017498\nNo retornable\n|\nPrecio total\n-51.56%\nUSD 985.40\n|\n|\nDevolución incluida |\nGastos de envio: | USD 24.99 |\n0% Sales Tax: | USD 0.00 |\nTotal: | USD 1010.39 |\n|"
+    },
+    {
+      "message_id": "r02-paid-oval", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Pedido de Nivoda: Pago recibido: NIV-2611-14767671", "date": "2026-11-12T05:53:35+00:00",
+      "plaintextBody": "Pedido de Nivoda: Pago recibido: NIV-2611-14767671 |\nPedido# NIV-2611-14767671\n|\nPago recibido\n|\nDETALLES DEL ARTÍCULO\n|\nOval 0.90ct H SI2 - EX VG None\nReferencia de artículo: NIV-2611-14767671-1\nStock ID: 0C603CCEC\n|\nPRECIO ENTREGADO\n-52.08\nUSD991.85\n|\nGastos de envio: | USD24.99 |\n0% Sales Tax: | USD0.00 |\nTotal: | USD1010.39 |\n|"
+    },
+    {
+      "message_id": "r03-unavailable-oval", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Orden de compra de Nivoda no disponible", "date": "2026-11-18T09:55:32+00:00",
+      "plaintextBody": "Orden de compra de Nivoda no disponible Lo sentimos, tus diamantes no están disponibles.\nDETALLES DEL ARTÍCULO\nOval 0.90ct H SI2 - EX VG None\nReferencia de artículo: NIV-2611-14767671-1\nGIA 1569017498 Stock ID: 0C603CCEC\n| No disponible Buscar reemplazo\nPRECIO DEL DIAMANTE\n-52.4%\n$985.40"
+    },
+    {
+      "message_id": "r10-proforma-round", "from": "invoicing@nivoda.com",
+      "subject": "Factura proforma generada para su pedido de pago anticipado", "date": "2026-11-27T17:48:24+00:00",
+      "plaintextBody": "Order Request Invoice |\nHola Cliente,\n|\nGracias por su solicitud de pedido.\nAdjuntamos su factura proforma PF-12189431 . También puede verla en línea en su panel financiero.",
+      "attachments": [{"filename": "PF-12189431.pdf", "attachment_id": "att-pf-round", "pdf_text": [
+        "PROFORMA INVOICE", "PROFORMA NUMBER:", " ", "ISSUE DATE:", "27 Nov 2026", "DUE DATE:", "01 Dec 2026",
+        "Resumen proforma Ver al dorso para detalles del pedido", "Descripción Total USD",
+        "Artículos pedidos (1) $151.11", "Envío y tarifas $24.99", "Importe total a pagar $176.10",
+        "Vence el 01 Dec 2026", "PF-12189431", "Artículos pedidos (1)",
+        "Descripción Cant. Quilates Precio unitario  Impuesto Total USD", "NIV-2611-12189431-1",
+        "CVD Labgrown Diamond Round 1.58ct E VS1 EX EX EX ", "None",
+        "IGI: LG847630089 - Stock ID: 909088917 (returnable ", "item)", "1 1.58 $95.64 0% $151.11",
+        "Subtotal 1 1.58 $151.11", "Envío y tarifas", "Gastos de envío 1 0% $24.99", "Subtotal $24.99",
+        "Importe total a pagar $176.10", "Vence el 01 Dec 2026"]}]
+    },
+    {
+      "message_id": "r11-confirm-round", "from": "Nivoda <support@nivoda.com>",
+      "subject": "NIV-2611-12189431 - Confirmación", "date": "2026-11-28T05:13:37+00:00",
+      "plaintextBody": "NIV-2611-12189431 - Confirmación |\nValacjoyas - NIV-2611-12189431\n|\nArtículos confirmados - ESTA NO ES UNA FACTURA\n|\nDETALLES DEL ARTÍCULO\n|\nRound 1.58ct E VS1 EX EX EX None\nReferencia de artículo: NIV-2611-12189431-1 Stock ID M065370\nIGI LG847630089\n|\n|\nPrecio total\n-99.17%%\n$151.11\n|"
+    },
+    {
+      "message_id": "r12-invoice-round", "from": "invoicing@nivoda.com",
+      "subject": "Factura NL-306195975 de Nivoda", "date": "2026-11-30T15:18:36+00:00",
+      "plaintextBody": "Nivoda Factura: - NL-306195975 |\nValacjoyas - NL-306195975\n|\nFactura Pagada\n|\nTe adjuntamos la factura de Nivoda NL-306195975. También puedes ver tu factura en línea .",
+      "attachments": [{"filename": "NL-306195975.pdf", "attachment_id": "att-nl-round", "pdf_text": [
+        "Factura fiscal", "NÚMERO DE FACTURA:", " ", "FECHA DE EMISIÓN:", "30 Nov 2026",
+        "FECHA DE VENCIMIENTO:", "03 Dec 2026", "Descripción Total USD", "Artículos pedidos (1) $151.11",
+        "Envío y tarifas $24.99", "Importe total a pagar $176.10", "Vence el 03 Dec 2026", "NL-306195975",
+        "Artículos pedidos (1)", "Descripción Cant. Quilates Precio unitario  Impuesto Total USD",
+        "NIV-2611-12189431-1", "CVD Labgrown Diamond Round 1.58ct E VS1 EX EX EX ", "None",
+        "IGI: LG847630089 - Stock ID: 909088917 (returnable ", "item)", "1 1.58 $95.64 0% $151.11",
+        "Subtotal 1 1.58 $151.11", "Importe total a pagar $176.10"]}]
+    },
+    {
+      "message_id": "r13-intl-round", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Confirmación de envío internacional - 03-12-2026 72490807780", "date": "2026-12-01T04:27:44+00:00",
+      "plaintextBody": "Confirmación de envío internacional - 03-12-2026 72490807780 |\nConfirmación de envío\n|\nLos siguientes artículos se han enviado a nuestra oficina de Amsterdam con el código de seguimiento de Malca-Amit: 72490807780\nUna vez que los artículos lleguen a the Netherlands, se enviarán durante la noche para la entrega final. La fecha de entrega final estimada es 03-12-2026.\n|\nRound 1.58ct E VS1 EX EX EX None\nReferencia de artículo: NIV-2611-12189431-1\nIGI LG847630089 Stock ID: 909088917\n|"
+    },
+    {
+      "message_id": "r14-change-round", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Cambio de número de seguimiento - 72490807780 a 22348922", "date": "2026-12-01T04:28:36+00:00",
+      "plaintextBody": "Cambio de número de seguimiento - 72490807780 a 22348922 |\nEl número de seguimiento del envío de los siguientes artículos ha cambiado de 72490807780 a 22348922.\n|\nRound 1.58ct E VS1 EX EX EX None\nReferencia de artículo: NIV-2611-12189431-1 IGI LG847630089\n|"
+    },
+    {
+      "message_id": "r15-direct-round", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Confirmación de envío directo - 03-12-2026 385866802913", "date": "2026-12-01T13:00:00+00:00",
+      "plaintextBody": "Confirmación de envío directo - 03-12-2026 385866802913 |\nConfirmación de envío\n|\nSe te han enviado directamente los siguientes artículos con el código de seguimiento de FedEx: 385866802913\nLa fecha de entrega estimada es 03-12-2026 .\n|\nRound 1.58ct E VS1 EX EX EX None\nReferencia de artículo: NIV-2611-12189431-1\nIGI LG847630089 Stock ID: 909088917\n|"
+    },
+    {
+      "message_id": "r16-update-round", "from": "Nivoda <support@nivoda.com>",
+      "subject": "Actualización de envío de Nivoda - FEDEX 385866802913", "date": "2026-12-04T07:01:34+00:00",
+      "plaintextBody": "Actualización de envío de Nivoda - FEDEX 385866802913 |\nActualización de envío\n|\nEsta es una actualización del envío de FEDEX 385866802913 que contiene los siguientes artículos.\n\"The shipment has arrived at the destination and is awaiting customs clearance. Kindly arrange clearance of the shipment asap to avoid delays.\"\n|\nSeguimiento del pedido Round 1.58ct E VS1 EX EX EX None\nReferencia de artículo: NIV-2611-12189431-1\nIGI LG847630089\n|"
+    }
+  ]
+}

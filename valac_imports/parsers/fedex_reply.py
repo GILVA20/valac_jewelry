@@ -17,6 +17,9 @@ QUOTE_MARKERS = re.compile(
     re.IGNORECASE,
 )
 EXTERNAL_AGENT_RE = re.compile(r"agente (aduanal|externo)|DICEX|carta de tr[aá]nsito", re.IGNORECASE)
+# Primer correo de FedEx en el hilo: "notificarle el arribo de la guía a Toluca" (+ pide INE, CSF, factura).
+ARRIVAL_RE = re.compile(r"arribo de la gu[ií]a|lleg[oó] a (?:Toluca|M[eé]xico)|se encuentra en (?:la )?aduana",
+                        re.IGNORECASE)
 
 
 def request_text(body: str, limit: int = 600) -> str:
@@ -44,9 +47,14 @@ class FedexReplyParser(Parser):
         if not text:
             raise ParseError(f"{self.name}: no encontré el texto del requerimiento")
         data = {"trackings": trackings, "text": text,
-                "external_agent": bool(EXTERNAL_AGENT_RE.search(email.body)),
+                "external_agent": bool(EXTERNAL_AGENT_RE.search(text)),
                 "attachments": [a.filename for a in email.attachments]}
-        return [self.event(email, states.FEDEX_REQUEST, data)]
+        events = []
+        if ARRIVAL_RE.search(text):
+            events += [self.event(email, states.FX_AT_CUSTOMS,
+                                  {"tracking": t, "description": "FedEx avisa arribo (correo)", "via": "fedex_mail"},
+                                  suffix=f":arrival:{t}") for t in trackings]
+        return events + [self.event(email, states.FEDEX_REQUEST, data)]
 
 
 @register

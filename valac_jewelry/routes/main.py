@@ -27,6 +27,10 @@ def collection_redirect():
 def about():
     return render_template('about.html')
 
+@main_bp.route('/privacidad')
+def privacidad():
+    return render_template('privacidad.html')
+
 @main_bp.route('/contact')
 def contact():
     return render_template('contact.html')

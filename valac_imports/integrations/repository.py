@@ -25,6 +25,7 @@ DATE_FIELDS = ("invoice_date", "invoice_due_date")
 STONE_DEFAULTS: dict[str, Any] = {
     "nivoda_invoice": None, "proforma": None, "commercial_invoice": None, "invoice_date": None,
     "commercial_value_usd": None, "shape": None, "carat": None, "color": None, "clarity": None,
+    "grading": None,
     "lab": None, "cert_number": None, "origin": None, "country_origin": None, "hs_code": None,
     "price_usd": None, "shipping_usd": None, "invoice_total": None, "paid_total": Decimal("0.00"),
     "invoice_due_date": None, "tracking_number": None, "customs_port": None, "status": "ORDERED",

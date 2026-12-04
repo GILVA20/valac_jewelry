@@ -112,7 +112,8 @@ def build_demo_runtime(settings: Settings | None = None) -> Runtime:
     rt.engine.record_payment(oval["id"], "1010.39", datetime(2026, 11, 9, tzinfo=timezone.utc),
                              note="saldo a favor de pedido anterior", receipt_doc=r1["id"])
     rt.engine.record_payment(oval["id"], "179.10", datetime(2026, 11, 23, tzinfo=timezone.utc), receipt_doc=r2["id"])
-    rt.repo.update_stone(oval["id"], {"invoice_date": date(2026, 11, 26), "commercial_value_usd": Decimal("1189.49")})
+    rt.repo.update_stone(oval["id"], {"invoice_date": date(2026, 11, 26), "commercial_value_usd": Decimal("1164.50"),
+                                      "commercial_invoice": "NL-MX26112602253", "country_origin": "IN"})
 
     def scans(tracking, items):
         return parse_track_response({"output": {"completeTrackResults": [{"trackingNumber": tracking, "trackResults": [{

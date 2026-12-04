@@ -15,7 +15,7 @@ STATIC_PATHS = {"ine": "static/ine", "csf": "static/csf.pdf", "firma": "static/f
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 _CLASSIFIERS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"COMMERCIAL[_ ]?INVOICE|NL-MX\d+", re.I), "commercial_invoice"),
+    (re.compile(r"COMMERCIAL[_ ]?INVOICE|NL-MX\d+|showWindowAwbCi", re.I), "commercial_invoice"),
     (re.compile(r"^PF-\d+|proforma", re.I), "proforma"),
     (re.compile(r"^(INVOICE[_ ])?NL-\d+", re.I), "nivoda_invoice"),
     (re.compile(r"(?<![A-Za-z])(GIA|IGI|HRD)(?![A-Za-z])|cert", re.I), "certificate"),

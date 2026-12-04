@@ -76,11 +76,33 @@ def classify_reply(text: str) -> dict:
             "request_line": (request_line or (lines[0] if lines else ""))[:160]}
 
 
+def commercial_events(parser: Parser, email: Email, trackings: list[str]) -> list[Event]:
+    """COMMERCIAL_INVOICE por cada factura comercial PDF adjunta (datos de la carta Art. 54)."""
+    from valac_imports.documents.commercial_invoice import parse_commercial_invoice
+    from valac_imports.documents.pdf_text import is_pdf, pdf_text
+
+    events, seen = [], set()
+    for att in email.attachments:
+        if not (att.data and is_pdf(att.filename, att.mime_type)):
+            continue
+        text = pdf_text(att.data)
+        info = parse_commercial_invoice(text)
+        if info is None or info["number"] in seen:
+            continue
+        seen.add(info["number"])
+        in_pdf = [t for t in trackings if t in text]
+        events.append(parser.event(email, states.COMMERCIAL_INVOICE,
+                                   {**info, "trackings": in_pdf or trackings, "filename": att.filename},
+                                   suffix=f":ci:{info['number']}"))
+    return events
+
+
 @register
 class FedexReplyParser(Parser):
     name = "fedex_reply"
     sender_pattern = re.compile(r"@fedex\.com$")
     subject_pattern = TRACKING_IN_TEXT_RE
+    wants_attachments = True
 
     def parse(self, email: Email) -> list[Event]:
         trackings = trackings_in(email.subject)
@@ -91,7 +113,8 @@ class FedexReplyParser(Parser):
         data = {"trackings": trackings, "text": text, "external_agent": info["external_agent"],
                 "needs_action": info["needs_action"], "request_line": info["request_line"],
                 "attachments": [a.filename for a in email.attachments]}
-        events = []
+        # Primero la factura comercial: así la carta tiene sus datos cuando el arribo arma el paquete.
+        events = commercial_events(self, email, trackings)
         if info["arrival"]:
             events += [self.event(email, states.FX_AT_CUSTOMS,
                                   {"tracking": t, "description": "FedEx avisa arribo (correo)", "via": "fedex_mail"},
@@ -104,11 +127,12 @@ class OwnDocsSentParser(Parser):
     name = "own_docs_sent"
     sender_pattern = re.compile(r".*")
     subject_pattern = TRACKING_IN_TEXT_RE
+    wants_attachments = True
 
     def matches(self, email: Email) -> bool:
         return email.is_sent_by_me and bool(email.attachments) and super().matches(email)
 
     def parse(self, email: Email) -> list[Event]:
-        data = {"trackings": trackings_in(email.subject),
-                "attachments": [a.filename for a in email.attachments]}
-        return [self.event(email, states.DOCS_SENT_EVT, data)]
+        trackings = trackings_in(email.subject)
+        data = {"trackings": trackings, "attachments": [a.filename for a in email.attachments]}
+        return commercial_events(self, email, trackings) + [self.event(email, states.DOCS_SENT_EVT, data)]

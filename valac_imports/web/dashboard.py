@@ -283,6 +283,11 @@ def commercial(stone_id: str):
                    "commercial_value_usd": _parse_amount(request.form.get("commercial_value_usd"))}
         if number:
             updates["commercial_invoice"] = number
+        country = (request.form.get("country_origin") or "").strip().upper()
+        if country:
+            if not re.fullmatch(r"[A-Z]{2}", country):
+                raise ValueError("país de origen: usa el código de 2 letras de la factura (ej. IN)")
+            updates["country_origin"] = country
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for(".detail", stone_id=stone_id))

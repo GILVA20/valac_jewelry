@@ -49,6 +49,7 @@ PAYMENT_SENT = "PAYMENT_SENT"
 PAYMENT_CONFIRMED = "PAYMENT_CONFIRMED"  # "Pedido de Nivoda: Pago recibido"
 HUB_SHIPPED = "HUB_SHIPPED"  # tramo proveedor → oficina Nivoda Amsterdam (no es guía FedEx)
 HUB_ARRIVED = "HUB_ARRIVED"  # llegó a la oficina de Amsterdam
+COMMERCIAL_INVOICE = "COMMERCIAL_INVOICE"  # datos de la factura comercial NL-MX (carta Art. 54)
 DOCS_SENT_EVT = "DOCS_SENT"
 ORDER_CANCELLED = "ORDER_CANCELLED"
 PACKAGE_INCOMPLETE = "PACKAGE_INCOMPLETE"

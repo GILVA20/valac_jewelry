@@ -70,6 +70,15 @@ Con Gmail conectado, `dump_emails` guardó 121 correos reales en `tmp_imports/re
 - **Acción tras responder:** si Gil responde con adjuntos en el hilo después de un requerimiento de FedEx, se limpia la acción.
 - **Gmail:** throttle 0.2 s + reintentos (cuota por minuto); `backfill` muestra avance por correo y acepta `--source dump` (sin llamar a Gmail).
 - Tests con formato real anonimizado en `tests/imports/fixtures_real/`.
+## Carta Art. 54 igual a las cartas reales (4 dic 2026)
+
+- El texto reproduce las cartas que Gil mandó a FedEx Toluca (guías 384986162778 y 385527340823): fundamento legal (arts. 36-A I y 54 I Ley Aduanera, 103 XX CFF), nombre, uso, descripción, fracción con su texto, peligrosidad, firma y RFC, todo en mayúsculas.
+- **Número, fecha, valor y país de origen salen tal cual de la factura comercial NL-MX** (no de la proforma ni de la factura Nivoda): es el documento que la aduana compara. El valor es el de la mercancía (p. ej. USD 1,164.50), no el total con envío.
+- La factura comercial se lee sola del PDF que FedEx adjunta al aviso de arribo (`showWindowAwbCi_<guía>.pdf`) o de los correos que Gil manda con `COMMERCIAL_INVOICE_*.pdf` (evento `COMMERCIAL_INVOICE`). Si difiere del pedido (valor, quilates, fracción), deja aviso.
+- Pulido/simetría (y corte en redondos) salen de "EX VG None" del pedido → columna nueva `grading` (`migrations/011_imports_grading.sql`).
+- Texto de fracción solo para 7102.39.01 (confirmado en cartas reales); para 7104.91.01 la carta queda pendiente hasta confirmar el texto.
+- Plantilla: se arma en memoria; `scripts/make_art54_template.py` la escribe a .docx si Gil quiere editarla en Word.
+- `backfill --reprocess` relee correos ya procesados para completar datos nuevos sin duplicar eventos.
 ## Fase 2: documentos y paquete ✅
 
 - Hecho: `documents/intake.py` (clasifica adjuntos por nombre, guarda en Storage `stones/<pedido>/<tipo>/…` y registra en `documents`), `domain/rules.py` (`package_ready()`, `describe()`), `documents/package.py` (.zip determinista + `DESCRIPCION.txt` + comprobantes unidos con `pypdf`), `jobs/build_package.py`.

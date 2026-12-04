@@ -21,7 +21,7 @@
     <tr><th>Pedido</th><td>{{ stone.nivoda_order }}</td></tr>
     <tr><th>Factura Nivoda</th><td>{{ stone.nivoda_invoice or '—' }}</td></tr>
     <tr><th>Proforma</th><td>{{ stone.proforma or '—' }}</td></tr>
-    <tr><th>Factura comercial</th><td>{{ stone.commercial_invoice or '—' }}{% if stone.invoice_date %} · {{ stone.invoice_date }}{% endif %}{% if stone.commercial_value_usd %} · USD {{ stone.commercial_value_usd }}{% endif %}</td></tr>
+    <tr><th>Factura comercial</th><td>{{ stone.commercial_invoice or '—' }}{% if stone.invoice_date %} · {{ stone.invoice_date }}{% endif %}{% if stone.commercial_value_usd %} · USD {{ stone.commercial_value_usd }}{% endif %}{% if stone.country_origin %} · origen {{ stone.country_origin }}{% endif %}</td></tr>
     <tr><th>Origen / fracción</th><td>{{ stone.origin or 'sin confirmar' }} · {{ stone.hs_code or '—' }}</td></tr>
     <tr><th>Precio + envío</th><td>USD {{ stone.price_usd }} + {{ stone.shipping_usd }} = <b>{{ stone.invoice_total }}</b></td></tr>
     <tr><th>Guía</th><td>{{ stone.tracking_number or '—' }}</td></tr>
@@ -102,7 +102,8 @@
     <input type="text" name="commercial_invoice" value="{{ stone.commercial_invoice or '' }}" placeholder="NL-MX…">
     <input type="date" name="invoice_date" value="{{ stone.invoice_date or '' }}" required>
     <input type="text" name="commercial_value_usd" inputmode="decimal" value="{{ stone.commercial_value_usd or '' }}" placeholder="Valor USD según la factura comercial" required>
-    <span class="muted">Cópialos de la factura comercial; no se infieren.</span>
+    <input type="text" name="country_origin" maxlength="2" value="{{ stone.country_origin or '' }}" placeholder="País de origen (ej. IN)">
+    <span class="muted">Se llenan solos con la factura comercial que adjunta FedEx; si no, cópialos de ella.</span>
     <button class="btn" type="submit">Guardar</button>
   </form>
 </section>

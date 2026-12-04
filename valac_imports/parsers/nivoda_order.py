@@ -27,6 +27,15 @@ COLOR = r"[D-Z](?:-[D-Z])?|Fancy(?:\s+[A-Z][a-z]+)+?"
 STONE_RE = (rf"(?P<shape>[A-Za-z][A-Za-z ]*?)\s+(?P<carat>\d+(?:\.\d+)?)\s*ct\s+"
             rf"(?P<color>{COLOR})\s+(?P<clarity>{CLARITY})\b")
 STONE_LINE_RE = re.compile(rf"^\s*{STONE_RE}", re.MULTILINE)
+# Después de la pureza: "- EX VG None" (fantasía: pulido, simetría, fluor.) o "EX EX EX None" (redondo: corte también).
+GRADE_TOKEN = r"(?:EX|VG|GD|G|F|P|ID)"
+FLUOR = r"(?:None|Negligible|Faint|Slight|Medium|Strong|Very Strong|NON|FNT|MED|STG|VST)"
+GRADING_RE = re.compile(rf"\A[ \t]*-?\s*((?:{GRADE_TOKEN}\s+){{1,3}}{FLUOR})\b")
+
+
+def grading_after(text: str, pos: int) -> str | None:
+    m = GRADING_RE.match(text[pos:pos + 60])
+    return " ".join(m.group(1).split()) if m else None
 PRICE_RE = re.compile(r"(?:Precio total|PRECIO ENTREGADO)[\s\S]{0,60}?(?:USD|\$)\s*([\d,]+\.\d{2})",
                       re.IGNORECASE)
 SHIPPING_RE = re.compile(r"Gastos de env[ií]o:?[^\n]*?USD\s*([\d,]+\.\d{2})", re.IGNORECASE)
@@ -62,7 +71,8 @@ def origin_from_kind(kind: str) -> str | None:
 
 def _stone_fields(m: re.Match) -> dict:
     return {"shape": m.group("shape").strip().title(), "carat": to_decimal(m.group("carat")),
-            "color": " ".join(m.group("color").split()), "clarity": m.group("clarity")}
+            "color": " ".join(m.group("color").split()), "clarity": m.group("clarity"),
+            "grading": grading_after(m.string, m.end("clarity"))}
 
 
 def _with_origin(data: dict, origin: str | None) -> dict:

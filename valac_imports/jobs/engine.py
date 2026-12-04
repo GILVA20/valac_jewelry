@@ -90,8 +90,9 @@ class Engine:
         self.now = now
 
     # ------------------------------------------------------------ correos
-    def process_email(self, email: Email, fetch_attachment=None) -> ProcessResult:
-        if self.repo.is_processed(email.message_id):
+    def process_email(self, email: Email, fetch_attachment=None, force: bool = False) -> ProcessResult:
+        """force=True reprocesa correos ya vistos: los eventos se deduplican por ref_id."""
+        if not force and self.repo.is_processed(email.message_id):
             return ProcessResult("skipped")
         parser = find_parser(email)
         if parser is None:
@@ -232,7 +233,7 @@ class Engine:
             "shape": d["shape"], "carat": d["carat"], "color": d["color"], "clarity": d["clarity"],
             "lab": d["lab"], "cert_number": d["cert"], "origin": d["origin"], "hs_code": d["hs_code"],
             "price_usd": d["price_usd"], "shipping_usd": d["shipping_usd"],
-            "invoice_total": d["invoice_total"],
+            "invoice_total": d["invoice_total"], "grading": d.get("grading"),
         }
         stone = self.find_order(d["order"])
         if stone is None:
@@ -251,12 +252,12 @@ class Engine:
         for key in ("origin", "cert_number", "carat"):
             if stone.get(key) is not None and fields.get(key) is not None and stone[key] != fields[key]:
                 warnings.append(f"{key}: {stone[key]} en un correo, {fields[key]} en otro (revisar)")
+        warnings = list(dict.fromkeys(warnings))
         if warnings != list(stone.get("warnings") or []):
             missing["warnings"] = warnings
-        recorded = self.repo.add_event(stone["id"], ev.type, stone["status"], None, ev.source, ev.ref_id,
-                                       _json({"order": d["order"], "duplicate": True}), ev.occurred_at)
-        if not recorded:
-            return [stone]
+        # Si el evento ya existía (reproceso) solo se completan vacíos: llenar es idempotente.
+        self.repo.add_event(stone["id"], ev.type, stone["status"], None, ev.source, ev.ref_id,
+                            _json({"order": d["order"], "duplicate": True}), ev.occurred_at)
         return [self.repo.update_stone(stone["id"], missing) if missing else stone]
 
     def _on_proforma_issued(self, ev: Event) -> list[dict]:
@@ -364,6 +365,36 @@ class Engine:
         if not stones:
             raise StoneNotFound(f"ninguna guía conocida en {ev.data.get('trackings')}")
         return stones
+
+    def _on_commercial_invoice(self, ev: Event) -> list[dict]:
+        """Datos de la factura comercial NL-MX: número, fecha, valor y país de origen (carta Art. 54).
+
+        Llena solo campos vacíos; si difieren de lo ya guardado o del pedido, deja aviso.
+        """
+        from valac_imports.documents.commercial_invoice import hs_matches_origin
+
+        d = ev.data
+        stone = next((s for t in d.get("trackings", []) if (s := self.repo.find_stone("tracking_number", t))), None)
+        if stone is None:
+            log.info("factura comercial %s sin guía conocida %s", d.get("number"), d.get("trackings"))
+            return []
+        new = {"commercial_invoice": d["number"], "invoice_date": d.get("invoice_date"),
+               "commercial_value_usd": d.get("value"), "country_origin": d.get("country")}
+        extra = {k: v for k, v in new.items() if v is not None and stone.get(k) is None}
+        warnings = list(stone.get("warnings") or [])
+        for k, v in new.items():
+            if v is not None and stone.get(k) is not None and stone[k] != v:
+                warnings.append(f"factura comercial {d['number']}: {k} {v} ≠ {stone[k]} (revisar)")
+        if d.get("value") is not None and stone.get("price_usd") is not None and d["value"] != stone["price_usd"]:
+            warnings.append(f"valor factura comercial USD {d['value']} ≠ precio Nivoda USD {stone['price_usd']}")
+        if d.get("carat") is not None and stone.get("carat") is not None and d["carat"] != stone["carat"]:
+            warnings.append(f"factura comercial dice {d['carat']} ct, el pedido {stone['carat']} ct")
+        if stone.get("origin") and d.get("hs_code") and not hs_matches_origin(d["hs_code"], stone["origin"]):
+            warnings.append(f"fracción {d['hs_code']} de la factura comercial no corresponde a origen {stone['origin']}")
+        warnings = list(dict.fromkeys(warnings))
+        if warnings != list(stone.get("warnings") or []):
+            extra["warnings"] = warnings
+        return [self.transition(stone, ev, extra)]
 
     def _on_fedex_request(self, ev: Event) -> list[dict]:
         out = []

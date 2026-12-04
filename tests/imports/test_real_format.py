@@ -176,3 +176,54 @@ def test_fedex_reply_classification_real_texts(body, needs, external, arrival, l
     assert (info["needs_action"], info["external_agent"], info["arrival"]) == (needs, external, arrival)
     if line:
         assert info["request_line"] == line
+
+
+# Factura comercial real (texto de pypdf), sin datos personales del consignatario.
+CI_LINES = [
+    "1 1.00 0.01 PCS Polished Natural Diamond OVAL 0.8 Ct 71023910 IN 1,164.500000 1,164.50",
+    "Special Instruction:", "For Non Industrial Use", "Page _______ of _______ COMMERCIAL INVOICE",
+    "DAP", "1,164.50", "NETHERLANDS, HOLLAND", "385527340823", "MEXICO", "USD", "26 Nov, 2026",
+    "Nivoda", "NL-MX26112602253", "SOLD", "26 Nov, 2026", "Commercial Invoice", "1,164.50",
+]
+CI_LAB_LINES = [
+    "1 1.00 0.01 PCS Polished Labgrown Diamond PRINCESS", "1.6 Ct", "7104910000 IN 158.700000 158.70",
+    "COMMERCIAL INVOICE", "385753121814", "USD", "30 Nov, 2026", "NL-MX26113002616", "158.70",
+]
+
+
+def test_parse_commercial_invoice_natural_and_wrapped_lab():
+    from valac_imports.documents.commercial_invoice import parse_commercial_invoice
+
+    ci = parse_commercial_invoice("\n".join(CI_LINES))
+    assert (ci["number"], ci["invoice_date"], ci["value"], ci["country"], ci["hs_code"], ci["carat"]) == (
+        "NL-MX26112602253", date(2026, 11, 26), Decimal("1164.50"), "IN", "71023910", Decimal("0.80"))
+    lab = parse_commercial_invoice("\n".join(CI_LAB_LINES))
+    assert (lab["number"], lab["value"], lab["hs_code"], lab["carat"]) == (
+        "NL-MX26113002616", Decimal("158.70"), "7104910000", Decimal("1.60"))
+    assert parse_commercial_invoice("Factura fiscal NL-306195041") is None
+
+
+def test_fedex_arrival_with_commercial_invoice_fills_letter_data():
+    from valac_imports.documents.pdf_text import text_pdf
+
+    eng = Engine(InMemoryRepo(), CollectingAlerts(), customs_port="Toluca")
+    stone = eng.repo.create_stone({"nivoda_order": "NIV-2611-17472631-1", "status": S.SHIPPED, "shape": "Oval",
+                                   "carat": Decimal("0.80"), "origin": "natural", "price_usd": Decimal("1164.50"),
+                                   "tracking_number": "385527340823"})
+    email = Email("f9", "t9", "Agente <agente@fedex.com>", "385527340823", datetime(2026, 12, 1, tzinfo=timezone.utc),
+                  "Buen día estimado cliente:\nEl motivo del presente correo es para notificarle el arribo a Toluca "
+                  "del embarque con el número de guía 385527340823.",
+                  attachments=(Attachment("showWindowAwbCi_385527340823.pdf", "application/pdf", "a1",
+                                          data=text_pdf(CI_LINES)),))
+    assert eng.process_email(email).result == "ok"
+    after = eng.repo.get_stone(stone["id"])
+    assert (after["commercial_invoice"], after["invoice_date"], after["commercial_value_usd"],
+            after["country_origin"]) == ("NL-MX26112602253", date(2026, 11, 26), Decimal("1164.50"), "IN")
+    assert after["status"] == S.AT_CUSTOMS and not after["warnings"]
+
+
+def test_order_grading_is_captured():
+    (ev,) = find_parser(_by_id("r01-prepay-oval")).parse(_by_id("r01-prepay-oval"))
+    assert ev.data["grading"] == "EX VG None"
+    item, _ = find_parser(_by_id("r10-proforma-round")).parse(_by_id("r10-proforma-round"))
+    assert item.data["grading"] == "EX EX EX None"

@@ -40,12 +40,12 @@ def gmail_emails(settings, since: date, max_results: int):
     return sorted(emails, key=lambda e: e.date), client.get_attachment
 
 
-def run(repo: Repository, emails, engine: Engine, fetch=None, verbose: bool = True) -> dict:
+def run(repo: Repository, emails, engine: Engine, fetch=None, verbose: bool = True, force: bool = False) -> dict:
     counts: dict[str, int] = {}
     errors = []
     marks = {"ok": "✓", "ignored": "·", "error": "✗", "skipped": "="}
     for i, email in enumerate(emails, 1):
-        res = engine.process_email(email, fetch)
+        res = engine.process_email(email, fetch, force=force)
         counts[res.result] = counts.get(res.result, 0) + 1
         if res.result == "error":
             errors.append(f"{email.date:%Y-%m-%d} {email.subject}: {res.error}")
@@ -78,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="dump = correos ya guardados por dump_emails (sin llamar a Gmail)")
     ap.add_argument("--max", type=int, default=500)
     ap.add_argument("-q", "--quiet", action="store_true", help="sin línea por correo")
+    ap.add_argument("--reprocess", action="store_true",
+                    help="vuelve a leer correos ya procesados (completa datos nuevos; no duplica eventos)")
     args = ap.parse_args(argv)
     settings = load_settings()
 
@@ -108,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
 
     alerts = CollectingAlerts()
     engine = Engine(repo, alerts, customs_port=settings.customs_port)
-    summary = run(repo, emails, engine, fetch, verbose=not args.quiet)
+    summary = run(repo, emails, engine, fetch, verbose=not args.quiet, force=args.reprocess)
     mode = "DRY-RUN (nada se escribió)" if args.dry_run else "escrito en Supabase"
     print(f"{len(emails)} correo(s) desde {args.since} · {summary['counts']} · {mode}\n")
     print(render(repo))

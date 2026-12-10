@@ -152,6 +152,7 @@ def create_app():
     admin.add_view(PromoAdminView(name='Promociones', endpoint='admin_promo'))
     from flask_admin.menu import MenuLink
     admin.add_link(MenuLink(name='Envíos de diamantes', url='/admin/envios/'))
+    admin.add_link(MenuLink(name='Contenido Instagram', url='/admin/contenido/'))
 
     # Reseñas de clientes (API + página /reseñas)
     from .routes.reviews import reviews_bp
@@ -174,6 +175,12 @@ def create_app():
     # valac-imports: dashboard de envíos de diamantes (/admin/envios)
     from valac_imports.web.dashboard import bp as imports_dashboard_bp
     app.register_blueprint(imports_dashboard_bp)
+
+    # valac_estudio: paquete diario de Instagram por WhatsApp (/admin/contenido + /webhook/whatsapp)
+    from valac_estudio.web.dashboard import bp as estudio_bp
+    from valac_estudio.web.webhook import bp as estudio_webhook_bp
+    app.register_blueprint(estudio_bp)
+    app.register_blueprint(estudio_webhook_bp)
 
     return app
 

@@ -1,0 +1,126 @@
+"""Configuración del Estudio. Reutiliza las variables que la tienda ya tiene; lo propio lleva prefijo ESTUDIO_."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Mapping
+from zoneinfo import ZoneInfo
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+ROOT = PACKAGE_DIR.parent
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _flag(value: str | None, default: bool = False) -> bool:
+    if value is None or not value.strip():
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
+
+
+@dataclass(frozen=True)
+class Config:
+    supabase_url: str
+    supabase_service_role_key: str
+    storage_bucket: str
+    storage_prefix: str
+    cdn_base_url: str
+    llm_provider: str
+    gemini_api_key: str
+    text_model: str
+    vision_model: str
+    image_model: str
+    whatsapp_token: str
+    whatsapp_phone_number_id: str
+    whatsapp_app_secret: str
+    whatsapp_verify_token: str
+    whatsapp_template_name: str
+    whatsapp_template_lang: str
+    gil_whatsapp: str
+    graph_version: str
+    whatsapp_dry_run: bool
+    base_url: str
+    publish_time_default: str
+    dm_check_times: str
+    tz_name: str
+    knowledge_dir: Path
+    media_dir: Path
+    demo: bool
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> "Config":
+        e = os.environ if env is None else env
+
+        def get(key: str, default: str = "") -> str:
+            return (e.get(key) or default).strip()
+
+        return cls(
+            supabase_url=get("SUPABASE_URL").rstrip("/"),
+            supabase_service_role_key=get("SUPABASE_SERVICE_ROLE_KEY"),
+            storage_bucket=get("ESTUDIO_STORAGE_BUCKET", "CatalogoJoyasValacJoyas"),
+            storage_prefix=get("ESTUDIO_STORAGE_PREFIX", "estudio").strip("/"),
+            cdn_base_url=get("CDN_BASE_URL"),
+            llm_provider=get("ESTUDIO_LLM_PROVIDER", "gemini").lower(),
+            gemini_api_key=get("GOOGLE_GENAI_API_KEY") or get("GEMINI_API_KEY"),
+            text_model=get("ESTUDIO_TEXT_MODEL", "gemini-2.5-pro"),
+            vision_model=get("ESTUDIO_VISION_MODEL", "gemini-2.5-flash"),
+            image_model=get("ESTUDIO_IMAGE_MODEL", "gemini-2.5-flash-image"),
+            whatsapp_token=get("WHATSAPP_TOKEN"),
+            whatsapp_phone_number_id=get("WHATSAPP_PHONE_NUMBER_ID"),
+            whatsapp_app_secret=get("WHATSAPP_APP_SECRET"),
+            whatsapp_verify_token=get("WHATSAPP_VERIFY_TOKEN"),
+            whatsapp_template_name=get("WHATSAPP_TEMPLATE_NAME", "valac_paquete_listo"),
+            whatsapp_template_lang=get("WHATSAPP_TEMPLATE_LANG", "es_MX"),
+            gil_whatsapp=get("GIL_WHATSAPP"),
+            graph_version=get("GRAPH_VERSION", "v21.0"),
+            whatsapp_dry_run=_flag(e.get("WHATSAPP_DRY_RUN"), default=False),
+            base_url=get("ESTUDIO_BASE_URL", "https://www.valacjoyas.com").rstrip("/"),
+            publish_time_default=get("ESTUDIO_PUBLISH_TIME", "20:30"),
+            dm_check_times=get("ESTUDIO_DM_CHECK_TIMES", "13:00 y 21:00"),
+            tz_name=get("TZ_NAME", "America/Mexico_City"),
+            knowledge_dir=Path(get("ESTUDIO_KNOWLEDGE_DIR", str(PACKAGE_DIR / "knowledge"))),
+            media_dir=Path(get("ESTUDIO_MEDIA_DIR", str(ROOT / "instance" / "estudio_media"))),
+            demo=_flag(e.get("ESTUDIO_DEMO")),
+        )
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.tz_name)
+
+    def now(self) -> datetime:
+        return datetime.now(self.tz)
+
+    def today(self) -> date:
+        return self.now().date()
+
+    @property
+    def has_supabase(self) -> bool:
+        return bool(self.supabase_url and self.supabase_service_role_key)
+
+    @property
+    def panel_url(self) -> str:
+        return f"{self.base_url}/admin/contenido"
+
+    def missing_for_production(self) -> list[str]:
+        """Variables obligatorias que faltan para operar en real (sin demo, fake ni dry-run)."""
+        missing: list[str] = []
+        if not self.demo and not self.has_supabase:
+            missing += [n for n, v in (("SUPABASE_URL", self.supabase_url),
+                                       ("SUPABASE_SERVICE_ROLE_KEY", self.supabase_service_role_key)) if not v]
+        if self.llm_provider == "gemini" and not self.gemini_api_key:
+            missing.append("GOOGLE_GENAI_API_KEY")
+        if not self.whatsapp_dry_run:
+            for name, value in (
+                ("WHATSAPP_TOKEN", self.whatsapp_token),
+                ("WHATSAPP_PHONE_NUMBER_ID", self.whatsapp_phone_number_id),
+                ("WHATSAPP_APP_SECRET", self.whatsapp_app_secret),
+                ("WHATSAPP_VERIFY_TOKEN", self.whatsapp_verify_token),
+                ("GIL_WHATSAPP", self.gil_whatsapp),
+            ):
+                if not value:
+                    missing.append(name)
+        return missing

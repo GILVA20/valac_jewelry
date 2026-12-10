@@ -1,0 +1,57 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Contenido · VALAC{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) tailwind.config = { theme: { extend: {
+      colors: { noche: '#0f1830', hueso: '#f4efe6', oro: '#8f6c35' },
+      fontFamily: { serif: ['"Cormorant Garamond"', 'serif'], sans: ['Inter', 'sans-serif'] } } } };
+  </script>
+</head>
+<body class="bg-hueso text-noche font-sans min-h-screen">
+  <header class="bg-noche text-hueso sticky top-0 z-10">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <a href="{{ url_for('estudio.index') }}" class="font-serif text-2xl tracking-wide whitespace-nowrap">VALAC <span class="text-oro">Contenido</span></a>
+      <nav class="flex flex-wrap justify-end gap-x-3 gap-y-1 text-sm">
+        <a href="{{ url_for('estudio.results') }}">Resultados</a>
+        <a href="{{ url_for('estudio.material') }}">Material</a>
+        <a href="{{ url_for('estudio.route') }}">Ruta</a>
+        <a href="{{ url_for('estudio.history') }}">Historial</a>
+        <a href="{{ url_for('admin.index') }}" class="text-oro">Admin</a>
+      </nav>
+    </div>
+  </header>
+  <main class="max-w-2xl mx-auto px-4 py-6">
+    {% if missing_config %}
+      <div class="mb-4 rounded-lg border border-oro/40 bg-white px-4 py-3 text-xs">Falta configurar: {{ missing_config|join(', ') }}</div>
+    {% endif %}
+    {% with messages = get_flashed_messages() %}
+      {% for m in messages %}
+        <div class="mb-4 rounded-lg bg-noche text-hueso px-4 py-3 text-sm">{{ m }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    const CSRF = document.querySelector('meta[name="csrf-token"]').content;
+    async function copyText(btn) {
+      const text = document.getElementById(btn.dataset.target).innerText;
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+      }
+      const old = btn.innerText; btn.innerText = 'Copiado'; setTimeout(() => btn.innerText = old, 1500);
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

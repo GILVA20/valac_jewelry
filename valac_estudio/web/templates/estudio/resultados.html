@@ -1,0 +1,28 @@
+﻿{% extends "estudio/base.html" %}
+{% block title %}Resultados · VALAC{% endblock %}
+{% block content %}
+<h1 class="font-serif text-3xl mb-4">Resultados</h1>
+<form method="post" class="grid grid-cols-2 gap-3 rounded-xl bg-white p-4 border border-noche/10">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="col-span-2 text-sm">Fecha del paquete
+    <input type="date" name="date" value="{{ default_day.isoformat() }}" required class="mt-1 w-full rounded-lg border border-noche/20 px-3 py-2">
+  </label>
+  <label class="text-sm">Vistas<input inputmode="numeric" name="views" class="mt-1 w-full rounded-lg border border-noche/20 px-3 py-2"></label>
+  <label class="text-sm">DMs<input inputmode="numeric" name="dms" class="mt-1 w-full rounded-lg border border-noche/20 px-3 py-2"></label>
+  <label class="text-sm">Citas<input inputmode="numeric" name="appointments" class="mt-1 w-full rounded-lg border border-noche/20 px-3 py-2"></label>
+  <label class="text-sm col-span-2">Nota<textarea name="note" rows="2" class="mt-1 w-full rounded-lg border border-noche/20 px-3 py-2"></textarea></label>
+  <button class="col-span-2 rounded-lg bg-noche text-hueso py-3">Guardar</button>
+</form>
+<h2 class="font-serif text-2xl mt-8 mb-3">Últimos 14 días</h2>
+<table class="w-full text-sm bg-white rounded-xl overflow-hidden">
+  <thead class="bg-noche text-hueso"><tr><th class="p-2 text-left">Fecha</th><th>Vistas</th><th>DMs</th><th>Citas</th><th class="text-left">Nota</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="border-t border-noche/10"><td class="p-2">{{ r.date.isoformat() }}</td><td class="text-center">{{ r.views if r.views is not none else '-' }}</td>
+      <td class="text-center">{{ r.dms if r.dms is not none else '-' }}</td><td class="text-center">{{ r.appointments if r.appointments is not none else '-' }}</td><td class="p-2">{{ r.note }}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="p-3 text-center text-noche/60">Sin resultados aún.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

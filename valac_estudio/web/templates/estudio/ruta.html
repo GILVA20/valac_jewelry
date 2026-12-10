@@ -1,0 +1,17 @@
+﻿{% extends "estudio/base.html" %}
+{% block title %}Ruta del mes · VALAC{% endblock %}
+{% block content %}
+<h1 class="font-serif text-3xl mb-2">Ruta del mes</h1>
+<p class="text-sm mb-4">{% if is_custom %}Usando la ruta pegada aquí.{% else %}Usando el archivo default <code>{{ default_name }}</code>.{% endif %}</p>
+<form method="post" class="space-y-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <textarea name="ruta" rows="18" class="w-full rounded-xl border border-noche/20 p-3 text-sm font-mono">{{ ruta }}</textarea>
+  <label class="block text-sm">Horarios para revisar DMs
+    <input name="dm_times" value="{{ dm_times }}" class="mt-1 w-full rounded-lg border border-noche/20 px-3 py-2">
+  </label>
+  <div class="flex gap-3">
+    <button name="action" value="save" class="flex-1 rounded-lg bg-noche text-hueso py-3">Guardar</button>
+    <button name="action" value="reset" class="flex-1 rounded-lg border border-noche py-3">Restaurar default</button>
+  </div>
+</form>
+{% endblock %}

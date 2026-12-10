@@ -1,0 +1,35 @@
+RUTA DEL MES — DICIEMBRE 2026 (campaña activa del 10 al 31)
+
+TESIS
+Diciembre es temporada de propuestas. El que va a proponer tiene tres miedos: la talla, equivocarse de gusto y no llegar a tiempo. Cada semana ataca uno. No se vende descuento: se vende certeza, discreción y tiempo.
+
+DOS SALIDAS SEGÚN LA FECHA
+- La Vitrina (piezas disponibles): para quien necesita la pieza antes del 24 o del 31.
+- Diseña tu anillo + "Regala la cita": para quien ya no alcanza la entrega a medida. Propone con una tarjeta impresa que invita a diseñar el anillo juntos.
+
+FASES
+- 10 al 14 dic · Aún hay tiempo · miedo: la talla y el secreto · idea: "Nadie se tiene que enterar." · salida: cita · palabra clave: TALLA
+- 15 al 21 dic · La última ventana · miedo: no llegar a tiempo · idea: "Lo que sí llega." · salida: Vitrina + Regala la cita · palabras: VITRINA / CITA
+- 22 al 24 dic · Nochebuena · miedo: equivocarse en el momento · idea: "El momento, no el discurso." · salida: Vitrina de última hora + tarjeta · palabra: CITA
+- 25 y 26 dic · Pausa · emoción pura, cero venta
+- 27 al 31 dic · La primera promesa · idea: "Dijo que sí. Ahora, el anillo." · salida: agenda de enero · palabra: ENERO
+
+SEMANA 1 (YA HECHO O PLANEADO)
+- 10 dic (hecho): "Llevas tres semanas mirando su mano izquierda mientras maneja." Reel desde el copiloto, mano de ella en el volante sin anillo. TALLA.
+- 11 dic: bitácora de una cita (18:40 llega sin saber por dónde empezar → 20:00 se despide con la fecha elegida).
+- 12 dic: inventario del buró (pasaporte, libro boca abajo, estuche cerrado que todavía no tiene dueño).
+- 13 dic: reel grabando valacjoyas.com → La Vitrina. Revisión semanal.
+- 14 dic: "No te la compraste para que te feliciten." Autocompra de fin de año.
+
+RESERVADO
+- 23 dic: "Él no había probado bocado desde las cuatro de la tarde."
+- Semana 2: tarjeta impresa "Regala la cita" como pieza principal (formato ganador).
+
+WHATSAPP (anclas)
+10 y 11 dic: clientes pasados, pedir referido · 15 dic: citas no cerradas, seguimiento con la salida de tiempo · 19 dic: leads de DM sin cita · 24 dic: felicitación personal sin venta · 30 dic: clientes y leads, agenda de enero.
+
+PAUTA
+Cada domingo, el reel con mejor relación DMs/vistas va a Juan como anuncio, con su palabra clave.
+
+PENDIENTE DE CONFIRMAR POR GIL
+Fecha límite real de entrega para Navidad (Vitrina y a medida) · si sigue el ajuste de talla gratis · tarjeta "Regala la cita".

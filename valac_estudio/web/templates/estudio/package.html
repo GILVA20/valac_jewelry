@@ -1,0 +1,107 @@
+﻿{% extends "estudio/base.html" %}
+{% block title %}Paquete {{ day.isoformat() }} · VALAC{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-4 text-sm">
+  <a href="{{ url_for('estudio.package_view', day=prev_day.isoformat()) }}">← {{ prev_day.day }}</a>
+  <span class="font-serif text-xl">{{ date_es(day) }}</span>
+  <a href="{{ url_for('estudio.package_view', day=next_day.isoformat()) }}">{{ next_day.day }} →</a>
+</div>
+
+<div class="mb-6">
+  <button id="run-btn" data-date="{{ day.isoformat() }}"
+          class="w-full rounded-xl bg-oro text-hueso py-4 text-lg font-semibold shadow">
+    {% if package %}Volver a enviar a WhatsApp{% else %}Ejecutar ahora{% endif %}
+  </button>
+  {% if package %}
+  <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" id="run-force"> Rehacer desde cero (nueva curaduría)</label>
+  {% endif %}
+  <p id="run-status" class="mt-2 text-sm text-center"></p>
+</div>
+
+{% if not package %}
+  <p class="text-center text-noche/70">No hay paquete para este día.</p>
+{% else %}
+  <div class="mb-4">
+    <div class="h-2 rounded-full bg-noche/10"><div id="progress" class="h-2 rounded-full bg-oro" style="width:0%"></div></div>
+    <p id="progress-label" class="text-xs mt-1 text-right"></p>
+  </div>
+  {% for b in blocks %}
+  {% set bid = 'b' ~ loop.index %}
+  <section class="mb-4 rounded-xl bg-white shadow-sm border border-noche/10 p-4">
+    <div class="flex items-start justify-between gap-3">
+      <h2 class="{% if b.kind == 'header' %}font-serif text-xl{% else %}font-semibold text-sm{% endif %}">{{ b.label }}</h2>
+      {% if b.kind != 'header' %}
+      <label class="flex items-center gap-1 text-xs shrink-0"><input type="checkbox" class="step" data-step="{{ loop.index }}"> Listo</label>
+      {% endif %}
+    </div>
+    {% if b.kind == 'image' %}
+      {% if b.media == 'video' %}
+        <video src="{{ b.url }}" controls class="mt-3 w-full rounded-lg"></video>
+      {% else %}
+        <img src="{{ b.url }}" alt="{{ b.label }}" class="mt-3 w-full rounded-lg">
+      {% endif %}
+      {% if b.warning %}<p class="mt-2 text-sm text-red-800">⚠ {{ b.warning }}</p>{% endif %}
+      <div class="mt-3 flex gap-2">
+        <a href="{{ b.url }}" download class="rounded-lg bg-noche text-hueso px-4 py-2 text-sm">Descargar</a>
+      </div>
+      {% if sources.get(b.number) == 'ai' %}
+      <form method="post" action="{{ url_for('estudio.correct', day=day.isoformat()) }}" class="mt-3 flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="number" value="{{ b.number }}">
+        <input name="text" placeholder="Corrige: los dedos…" class="flex-1 rounded-lg border border-noche/20 px-3 py-2 text-sm">
+        <button class="rounded-lg border border-noche px-3 py-2 text-sm">Corrige</button>
+      </form>
+      {% endif %}
+    {% elif b.kind == 'copy' %}
+      <pre id="{{ bid }}" class="mt-3 whitespace-pre-wrap font-sans text-[15px] leading-relaxed bg-hueso rounded-lg p-3">{{ b.text }}</pre>
+      <button data-target="{{ bid }}" onclick="copyText(this)" class="mt-3 w-full rounded-lg bg-noche text-hueso py-3">Copiar</button>
+    {% else %}
+      <pre class="mt-2 whitespace-pre-wrap font-sans text-sm {% if b.kind == 'header' %}text-noche/80{% endif %}">{{ b.text }}</pre>
+    {% endif %}
+  </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const key = 'valac-steps-{{ day.isoformat() }}';
+  const steps = Array.from(document.querySelectorAll('.step'));
+  const saved = JSON.parse(localStorage.getItem(key) || '{}');
+  function refresh() {
+    const done = steps.filter(s => s.checked).length;
+    const bar = document.getElementById('progress');
+    if (bar) {
+      bar.style.width = steps.length ? (100 * done / steps.length) + '%' : '0%';
+      document.getElementById('progress-label').innerText = done + ' de ' + steps.length + ' pasos';
+    }
+  }
+  steps.forEach(s => {
+    s.checked = !!saved[s.dataset.step];
+    s.addEventListener('change', () => { saved[s.dataset.step] = s.checked; localStorage.setItem(key, JSON.stringify(saved)); refresh(); });
+  });
+  refresh();
+
+  const runBtn = document.getElementById('run-btn');
+  const status = document.getElementById('run-status');
+  runBtn.addEventListener('click', async () => {
+    runBtn.disabled = true; status.innerText = 'Iniciando…';
+    const body = new FormData();
+    body.append('date', runBtn.dataset.date);
+    const force = document.getElementById('run-force');
+    if (force && force.checked) body.append('force', '1');
+    const res = await fetch('{{ url_for("estudio.run") }}', { method: 'POST', body, headers: { 'X-CSRF-Token': CSRF } });
+    if (!res.ok) { status.innerText = 'No se pudo iniciar (' + res.status + ')'; runBtn.disabled = false; return; }
+    const { job_id } = await res.json();
+    const poll = async () => {
+      const r = await fetch('{{ url_for("estudio.index") }}job/' + job_id);
+      const job = await r.json();
+      status.innerText = { queued: 'En cola…', running: 'Trabajando… (tarda unos minutos)', done: 'Listo: ' + job.message, error: 'Error: ' + job.message }[job.status];
+      if (job.status === 'done') { setTimeout(() => location.reload(), 1200); }
+      else if (job.status === 'error') { runBtn.disabled = false; }
+      else { setTimeout(poll, 3000); }
+    };
+    poll();
+  });
+</script>
+{% endblock %}

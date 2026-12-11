@@ -17,14 +17,40 @@ Reglas de negocio y decisiones: [docs/AGENTS.md](docs/AGENTS.md). Las reglas de 
 ## Probar en local sin gastar nada
 
 ```powershell
-$env:ESTUDIO_DEMO='1'; $env:ESTUDIO_LLM_PROVIDER='fake'; $env:WHATSAPP_DRY_RUN='1'
+$env:ESTUDIO_DEMO='1'; $env:ESTUDIO_LLM_PROVIDER='fake'; $env:WHATSAPP_MODE='simulado'
+.\venv\Scripts\python.exe run_waitress.py   # entra al admin → Contenido Instagram → WhatsApp
 .\venv\Scripts\python.exe -m valac_estudio.cli daily --date 2026-12-11 --dry-run   # imprime los mensajes
-.\venv\Scripts\python.exe -m valac_estudio.cli command "Ayuda" --dry-run
-.\venv\Scripts\python.exe run_waitress.py   # entra al admin y abre /admin/contenido
-.\venv\Scripts\python.exe -m pytest -q tests/estudio
 ```
 
 En modo demo los datos viven en memoria, así que cada proceso tiene los suyos.
+
+## Modos de WhatsApp (`WHATSAPP_MODE`)
+
+| Modo | Qué hace | Ventana de 24 h |
+|---|---|---|
+| `cloud` (default) | WhatsApp Cloud API de Meta + webhook `/webhook/whatsapp` | Sí: fuera de ella manda la plantilla y espera `VER` |
+| `simulado` | Guarda los mensajes en `estudio.outbox`; en el admin aparece **WhatsApp**, un chat donde ves lo que llegaría y escribes como si fueras tú | No: entrega directo |
+| `dry_run` | Imprime en consola (lo usa `--dry-run`) | Sí, igual que cloud |
+
+Para conectar otro canal (tu método propio sin la API de Meta), crea una clase con `requires_template` y `send(body) -> dict` en [whatsapp.py](whatsapp.py), con la misma interfaz que `SimulatedTransport`, y regístrala en `build_transport`. El resto del sistema no cambia. Si ese canal no puede recibir mensajes, los comandos se escriben en el chat del admin.
+
+## Pruebas
+
+```powershell
+.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 215 pruebas, ~5 s, sin red
+.\venv\Scripts\python.exe -m pytest -q tests/estudio -m e2e                 # unit | contract | integration | e2e
+.\venv\Scripts\python.exe -m pip install pytest-cov                         # una vez
+.\venv\Scripts\python.exe -m pytest -q tests/estudio --cov=valac_estudio --cov-branch --cov-report=term-missing
+```
+
+- **Dobles** ([tests/estudio/fakes.py](../tests/estudio/fakes.py)):
+  - `FakeSupabase` emula PostgREST y lee el esquema de `migrations/012_estudio_schema.sql`. Falla con el mismo código que la base real si el código usa una columna inexistente o viola unique/PK/NOT NULL/CHECK/identity, y serializa como httpx.
+  - `FakeHTTP` emula Storage, la Graph API de Meta (mensajes, errores como 131047, descarga de media) y las fotos del catálogo.
+- **contract:** el mismo set de pruebas corre contra `MemoryRepo` y contra `SupabaseRepo` sobre el doble.
+- **e2e:**
+  - una semana completa simulada: rotación de pilares/formatos/escenas, domingo con revisión semanal, catálogo, resultados desde el chat del admin, reintentos del cron sin duplicados, caída de Gemini con aviso y recuperación, y reanudación de imágenes;
+  - el flujo Cloud: plantilla → `VER` → material por WhatsApp → ventana de 24 h → error de Meta, con webhooks firmados y reintentos de Meta.
+- **Mutation testing manual:** se inyectaron 6 bugs (anti-repetición, columna inexistente, regla de 24 h, dedup de webhooks, editar fotos reales, tope de descripciones) y la suite detectó los 6.
 
 ## Puesta en marcha (una sola vez)
 
@@ -40,7 +66,7 @@ En modo demo los datos viven en memoria, así que cada proceso tiene los suyos.
    4. Crea la plantilla `valac_paquete_listo` (categoría UTILITY, idioma `es_MX`) con este cuerpo exacto: `Tu paquete VALAC del {{1}} está listo. Responde VER para recibirlo aquí.` Espera a que la aprueben.
    5. Pon tu número personal en `GIL_WHATSAPP`, solo dígitos con lada (ej. `5281XXXXXXXX`).
 4. **Heroku** (misma app de la tienda)
-   1. Agrega las config vars de arriba, más `ESTUDIO_LLM_PROVIDER=gemini` y `WHATSAPP_DRY_RUN=0`.
+   1. Agrega las config vars de arriba, más `ESTUDIO_LLM_PROVIDER=gemini` y `WHATSAPP_MODE=cloud` (o `simulado` mientras no tengas Meta).
    2. Agrega el add-on Heroku Scheduler con el job `python -m valac_estudio.cli daily`, diario a las 12:00 UTC (6:00 am CDMX).
    3. Verifica con `heroku run python -m valac_estudio.cli check`.
 5. **Prueba de punta a punta:** desde tu WhatsApp manda `Ayuda`, luego `Paquete de hoy`, luego `VER` y luego `Resultados: vistas 100, DMs 1, citas 0`.
@@ -54,7 +80,7 @@ En modo demo los datos viven en memoria, así que cada proceso tiene los suyos.
 | `ESTUDIO_LLM_PROVIDER` | `gemini` | `fake` para probar sin costo |
 | `ESTUDIO_TEXT_MODEL` / `ESTUDIO_VISION_MODEL` / `ESTUDIO_IMAGE_MODEL` | `gemini-2.5-pro` / `gemini-2.5-flash` / `gemini-2.5-flash-image` | |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `GIL_WHATSAPP` | — | |
-| `WHATSAPP_DRY_RUN` | `0` | `1` imprime en lugar de enviar |
+| `WHATSAPP_MODE` | `cloud` | `simulado` = chat en el admin sin Meta; `dry_run` = consola. `WHATSAPP_DRY_RUN=1` equivale a `dry_run` si no hay modo |
 | `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANG` / `GRAPH_VERSION` | `valac_paquete_listo` / `es_MX` / `v21.0` | |
 | `CDN_BASE_URL` | — | ya existe; URLs públicas de las imágenes |
 | `ESTUDIO_STORAGE_BUCKET` / `ESTUDIO_STORAGE_PREFIX` | `CatalogoJoyasValacJoyas` / `estudio` | |

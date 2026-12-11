@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import logging
 import secrets
+import uuid
 from datetime import date, timedelta
 from typing import Any
 
@@ -77,7 +78,7 @@ def _inject() -> dict[str, Any]:
     except ConfigError:
         return {}
     return {"csrf_token": _csrf_token(), "today": services.cfg.today(), "date_es": date_es, "PILLARS": PILLARS,
-            "missing_config": services.cfg.missing_for_production()}
+            "missing_config": services.cfg.missing_for_production(), "whatsapp_mode": services.cfg.whatsapp_mode}
 
 
 def _parse_day(value: str | None) -> date:
@@ -209,6 +210,27 @@ def history() -> Any:
     packages = repo.recent_packages(30)
     results = {p.date: repo.get_result(p.date) for p in packages}
     return render_template("estudio/historial.html", packages=packages, results=results)
+
+
+@bp.route("/whatsapp", methods=["GET", "POST"])
+def simulator() -> Any:
+    """Chat simulado: lo que el Estudio 'manda' y una caja para escribir como si fuera Gil en WhatsApp."""
+    services = get_services()
+    if services.cfg.whatsapp_mode != "simulado":
+        flash("El simulador solo funciona con WHATSAPP_MODE=simulado.")
+        return redirect(url_for("estudio.index"))
+    if request.method == "POST":
+        text = (request.form.get("text") or "").strip()[:4000]
+        if text:
+            from valac_estudio.web.webhook import dispatch
+
+            message = {"from": services.cfg.gil_whatsapp, "id": f"sim-{uuid.uuid4().hex}", "type": "text",
+                       "text": {"body": text}}
+            services.repo.add_outbox("in", message)
+            dispatch(services, message, trusted=True)
+        return redirect(url_for("estudio.simulator"))
+    busy = any(services.repo.active_jobs(kind) for kind in ("comando", "daily", "corrige"))
+    return render_template("estudio/whatsapp.html", messages=services.repo.list_outbox(200), busy=busy)
 
 
 @bp.get("/media/<path:path>")

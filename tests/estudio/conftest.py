@@ -15,6 +15,13 @@ from valac_estudio.services import Services, build_services
 TODAY = date(2026, 12, 10)  # jueves
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "unit: lógica pura, sin I/O")
+    config.addinivalue_line("markers", "contract: mismo comportamiento contra los dobles de Supabase/Meta")
+    config.addinivalue_line("markers", "integration: blueprints Flask y servicios ensamblados")
+    config.addinivalue_line("markers", "e2e: flujos completos de varios días con todo simulado")
+
+
 def make_env(tmp_path: Path, **overrides: str) -> dict[str, str]:
     env = {
         "ESTUDIO_DEMO": "1",

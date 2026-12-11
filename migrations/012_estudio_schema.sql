@@ -77,6 +77,14 @@ create table if not exists estudio.product_notes (
   primary key (product_id, image_url)
 );
 
+-- Bandeja de WhatsApp en modo simulado (WHATSAPP_MODE=simulado): lo que el admin muestra como chat.
+create table if not exists estudio.outbox (
+  id          bigint generated always as identity primary key,
+  direction   text not null check (direction in ('out','in')),
+  payload     jsonb not null,
+  created_at  timestamptz not null default now()
+);
+
 alter table estudio.packages            enable row level security;
 alter table estudio.assets              enable row level security;
 alter table estudio.results             enable row level security;
@@ -84,6 +92,7 @@ alter table estudio.settings            enable row level security;
 alter table estudio.jobs                enable row level security;
 alter table estudio.processed_messages  enable row level security;
 alter table estudio.product_notes       enable row level security;
+alter table estudio.outbox              enable row level security;
 
 grant usage on schema estudio to service_role;
 grant all on all tables in schema estudio to service_role;

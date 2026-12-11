@@ -102,11 +102,77 @@ def verify_signature(raw_body: bytes, header: str | None, app_secret: str) -> bo
     return hmac.compare_digest(expected, header[len("sha256="):].strip())
 
 
+class CloudTransport:
+    """WhatsApp Cloud API de Meta (Graph). Fuera de la ventana de 24 h exige plantilla aprobada."""
+
+    requires_template = True
+
+    def __init__(self, cfg: Config, http: Any) -> None:
+        self.cfg = cfg
+        self.http = http
+
+    def send(self, body: dict[str, Any]) -> dict[str, Any]:
+        if not (self.cfg.whatsapp_token and self.cfg.whatsapp_phone_number_id and self.cfg.gil_whatsapp):
+            raise WhatsAppError("Faltan WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID o GIL_WHATSAPP")
+        response = self.http.post(
+            f"https://graph.facebook.com/{self.cfg.graph_version}/{self.cfg.whatsapp_phone_number_id}/messages",
+            json=body, headers={"Authorization": f"Bearer {self.cfg.whatsapp_token}"}, timeout=30,
+        )
+        if response.status_code >= 300:
+            try:
+                error = response.json().get("error", {})
+                detail = f"{error.get('code')} {error.get('message')}"
+            except ValueError:
+                detail = response.text[:200]
+            raise WhatsAppError(f"WhatsApp respondió {response.status_code}: {detail}")
+        return response.json()
+
+
+class DryRunTransport:
+    """Imprime en consola; se comporta como Cloud (respeta la ventana de 24 h) para probar ese flujo."""
+
+    requires_template = True
+
+    def send(self, body: dict[str, Any]) -> dict[str, Any]:
+        print(f"[WhatsApp dry-run] {_preview(body)}", flush=True)
+        return {"dry_run": True}
+
+
+class SimulatedTransport:
+    """Bandeja persistente (estudio.outbox) que el admin muestra como chat en /admin/contenido/whatsapp.
+
+    Sirve para operar y probar sin Meta. Cualquier canal sin ventana de 24 h (p. ej. el método propio de Gil)
+    implementa esta misma interfaz: `requires_template` y `send(body) -> dict`.
+    """
+
+    requires_template = False
+
+    def __init__(self, repo: Any) -> None:
+        self.repo = repo
+
+    def send(self, body: dict[str, Any]) -> dict[str, Any]:
+        self.repo.add_outbox("out", body)
+        return {"simulated": True}
+
+
+def build_transport(cfg: Config, repo: Any, http: Any) -> Any:
+    if cfg.whatsapp_mode == "simulado":
+        return SimulatedTransport(repo)
+    if cfg.whatsapp_mode == "dry_run":
+        return DryRunTransport()
+    return CloudTransport(cfg, http)
+
+
 class WhatsApp:
-    def __init__(self, cfg: Config, http: Any = None) -> None:
+    def __init__(self, cfg: Config, http: Any = None, transport: Any = None) -> None:
         self.cfg = cfg
         self.http = http or requests.Session()
+        self.transport = transport or (DryRunTransport() if cfg.whatsapp_dry_run else CloudTransport(cfg, self.http))
         self.sent: list[dict[str, Any]] = []
+
+    @property
+    def requires_template(self) -> bool:
+        return bool(getattr(self.transport, "requires_template", True))
 
     @property
     def _base(self) -> str:
@@ -119,22 +185,7 @@ class WhatsApp:
     def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
         body = {"messaging_product": "whatsapp", "to": normalize_number(self.cfg.gil_whatsapp), **payload}
         self.sent.append(body)
-        if self.cfg.whatsapp_dry_run:
-            print(f"[WhatsApp dry-run] {_preview(payload)}", flush=True)
-            return {"dry_run": True}
-        if not (self.cfg.whatsapp_token and self.cfg.whatsapp_phone_number_id and self.cfg.gil_whatsapp):
-            raise WhatsAppError("Faltan WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID o GIL_WHATSAPP")
-        response = self.http.post(
-            f"{self._base}/{self.cfg.whatsapp_phone_number_id}/messages", json=body, headers=self._headers, timeout=30
-        )
-        if response.status_code >= 300:
-            try:
-                error = response.json().get("error", {})
-                detail = f"{error.get('code')} {error.get('message')}"
-            except ValueError:
-                detail = response.text[:200]
-            raise WhatsAppError(f"WhatsApp respondió {response.status_code}: {detail}")
-        return response.json()
+        return self.transport.send(body)
 
     def send_text(self, body: str) -> None:
         for chunk in split_text(body):
@@ -217,8 +268,8 @@ def send_package(services: Any, package: PackageRec) -> None:
 
 
 def deliver(services: Any, package: PackageRec, now: datetime | None = None) -> str:
-    """Dentro de la ventana de 24 h manda todo; fuera, la plantilla aprobada y queda pendiente de 'VER'."""
-    if window_open(services.repo, now):
+    """Dentro de la ventana de 24 h (o con un canal sin esa regla) manda todo; si no, plantilla y 'VER'."""
+    if not services.wa.requires_template or window_open(services.repo, now):
         send_package(services, package)
         return "sent"
     services.wa.send_template(

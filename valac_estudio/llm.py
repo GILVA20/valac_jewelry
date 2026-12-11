@@ -99,7 +99,7 @@ class GeminiProvider(Provider):
 
         if client is None:
             if not cfg.gemini_api_key:
-                raise ConfigError("Falta GEMINI_API_KEY (o usa LLM_PROVIDER=fake)")
+                raise ConfigError("Falta GOOGLE_GENAI_API_KEY (o usa ESTUDIO_LLM_PROVIDER=fake)")
             from google import genai
 
             client = genai.Client(api_key=cfg.gemini_api_key)

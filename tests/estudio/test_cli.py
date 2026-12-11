@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import pytest
+
 from valac_estudio import cli
 from valac_estudio.llm import FakeProvider
 from valac_estudio.repo import MemoryRepo
 
 from .conftest import make_env
+
+pytestmark = pytest.mark.integration
 
 
 def test_daily_dry_run_is_idempotent(tmp_path, monkeypatch, capsys):

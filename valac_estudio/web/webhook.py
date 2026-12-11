@@ -44,9 +44,11 @@ def receive() -> Any:
     return "", 200
 
 
-def dispatch(services: Any, message: dict[str, Any]) -> None:
+def dispatch(services: Any, message: dict[str, Any], *, trusted: bool = False) -> None:
+    """trusted=True: viene del simulador del admin (ya autenticado), no se valida el número."""
     cfg = services.cfg
-    if not cfg.gil_whatsapp or normalize_number(message.get("from", "")) != normalize_number(cfg.gil_whatsapp):
+    if not trusted and (not cfg.gil_whatsapp
+                        or normalize_number(message.get("from", "")) != normalize_number(cfg.gil_whatsapp)):
         log.info("Mensaje de WhatsApp ignorado: no viene del número de Gil")
         return
     message_id = str(message.get("id") or "")

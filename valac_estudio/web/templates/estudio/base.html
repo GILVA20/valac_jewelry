@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -23,6 +23,7 @@
         <a href="{{ url_for('estudio.material') }}">Material</a>
         <a href="{{ url_for('estudio.route') }}">Ruta</a>
         <a href="{{ url_for('estudio.history') }}">Historial</a>
+        {% if whatsapp_mode == 'simulado' %}<a href="{{ url_for('estudio.simulator') }}">WhatsApp</a>{% endif %}
         <a href="{{ url_for('admin.index') }}" class="text-oro">Admin</a>
       </nav>
     </div>

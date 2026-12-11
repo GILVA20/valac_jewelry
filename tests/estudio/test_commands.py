@@ -9,6 +9,8 @@ from valac_estudio.commands import parse
 from valac_estudio.dates import parse_date_es
 from valac_estudio.knowledge import RUTA_SETTING_KEY
 
+pytestmark = pytest.mark.unit
+
 TODAY = date(2026, 12, 10)
 
 

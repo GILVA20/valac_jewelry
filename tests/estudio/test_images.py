@@ -10,6 +10,8 @@ from valac_estudio.llm import FakeProvider
 from valac_estudio.repo import PackageRec
 from valac_estudio.storage import StorageError, safe_path
 
+pytestmark = pytest.mark.unit
+
 DAY = date(2026, 12, 11)
 
 

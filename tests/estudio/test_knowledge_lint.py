@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import pytest
 
@@ -11,6 +11,8 @@ from valac_estudio.knowledge import (
     self_check,
 )
 from valac_estudio.lint import Linter
+
+pytestmark = pytest.mark.unit
 
 COPY = (PACKAGE_DIR / "knowledge" / "2_copy.md").read_text(encoding="utf-8")
 

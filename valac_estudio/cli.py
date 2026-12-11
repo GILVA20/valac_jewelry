@@ -31,8 +31,8 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     cfg = Config.from_env()
-    if getattr(args, "dry_run", False):
-        cfg = dataclasses.replace(cfg, whatsapp_dry_run=True)
+    if getattr(args, "dry_run", False) and cfg.whatsapp_mode == "cloud":
+        cfg = dataclasses.replace(cfg, whatsapp_mode="dry_run")
 
     if args.cmd == "check":
         missing = cfg.missing_for_production()

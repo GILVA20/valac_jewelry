@@ -22,6 +22,19 @@ def _flag(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
 
 
+WHATSAPP_MODES = ("cloud", "simulado", "dry_run")
+
+
+def _whatsapp_mode(mode: str, dry_run_flag: str | None) -> str:
+    """cloud = WhatsApp Cloud API; simulado = bandeja en el admin; dry_run = imprime en consola."""
+    mode = (mode or "").strip().lower()
+    if not mode:
+        return "dry_run" if _flag(dry_run_flag) else "cloud"
+    if mode not in WHATSAPP_MODES:
+        raise ConfigError(f"WHATSAPP_MODE inválido: {mode} (usa {', '.join(WHATSAPP_MODES)})")
+    return mode
+
+
 @dataclass(frozen=True)
 class Config:
     supabase_url: str
@@ -42,7 +55,7 @@ class Config:
     whatsapp_template_lang: str
     gil_whatsapp: str
     graph_version: str
-    whatsapp_dry_run: bool
+    whatsapp_mode: str
     base_url: str
     publish_time_default: str
     dm_check_times: str
@@ -77,7 +90,7 @@ class Config:
             whatsapp_template_lang=get("WHATSAPP_TEMPLATE_LANG", "es_MX"),
             gil_whatsapp=get("GIL_WHATSAPP"),
             graph_version=get("GRAPH_VERSION", "v21.0"),
-            whatsapp_dry_run=_flag(e.get("WHATSAPP_DRY_RUN"), default=False),
+            whatsapp_mode=_whatsapp_mode(get("WHATSAPP_MODE"), e.get("WHATSAPP_DRY_RUN")),
             base_url=get("ESTUDIO_BASE_URL", "https://www.valacjoyas.com").rstrip("/"),
             publish_time_default=get("ESTUDIO_PUBLISH_TIME", "20:30"),
             dm_check_times=get("ESTUDIO_DM_CHECK_TIMES", "13:00 y 21:00"),
@@ -105,6 +118,11 @@ class Config:
     def panel_url(self) -> str:
         return f"{self.base_url}/admin/contenido"
 
+    @property
+    def whatsapp_dry_run(self) -> bool:
+        """True si no se manda nada a Meta (simulado o dry_run)."""
+        return self.whatsapp_mode != "cloud"
+
     def missing_for_production(self) -> list[str]:
         """Variables obligatorias que faltan para operar en real (sin demo, fake ni dry-run)."""
         missing: list[str] = []
@@ -113,14 +131,12 @@ class Config:
                                        ("SUPABASE_SERVICE_ROLE_KEY", self.supabase_service_role_key)) if not v]
         if self.llm_provider == "gemini" and not self.gemini_api_key:
             missing.append("GOOGLE_GENAI_API_KEY")
-        if not self.whatsapp_dry_run:
-            for name, value in (
+        if self.whatsapp_mode == "cloud":
+            missing += [name for name, value in (
                 ("WHATSAPP_TOKEN", self.whatsapp_token),
                 ("WHATSAPP_PHONE_NUMBER_ID", self.whatsapp_phone_number_id),
                 ("WHATSAPP_APP_SECRET", self.whatsapp_app_secret),
                 ("WHATSAPP_VERIFY_TOKEN", self.whatsapp_verify_token),
                 ("GIL_WHATSAPP", self.gil_whatsapp),
-            ):
-                if not value:
-                    missing.append(name)
+            ) if not value]
         return missing

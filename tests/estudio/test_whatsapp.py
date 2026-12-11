@@ -4,7 +4,11 @@ import hashlib
 import hmac
 from datetime import UTC, date, datetime, timedelta
 
+import pytest
+
 from valac_estudio import images, pipeline, whatsapp
+
+pytestmark = pytest.mark.unit
 
 DAY = date(2026, 12, 11)
 

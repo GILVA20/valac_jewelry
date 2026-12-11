@@ -13,7 +13,7 @@ from .knowledge import RUTA_SETTING_KEY, Knowledge, load_knowledge
 from .llm import Provider, build_provider
 from .repo import MemoryRepo, Repo, SupabaseRepo
 from .storage import Storage
-from .whatsapp import WhatsApp
+from .whatsapp import WhatsApp, build_transport
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ def build_services(
             client = service_client(cfg)
             repo = repo or SupabaseRepo(client)
             catalog = catalog or SupabaseCatalog(client)
-    wa = WhatsApp(cfg, http=http)
+    wa = WhatsApp(cfg, http=http, transport=build_transport(cfg, repo, http))
     return Services(
         cfg=cfg,
         repo=repo,

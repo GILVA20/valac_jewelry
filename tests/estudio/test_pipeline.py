@@ -9,6 +9,8 @@ from valac_estudio.catalog import StaticCatalog
 from valac_estudio.llm import FakeProvider, extract_context
 from valac_estudio.repo import AssetRec, PackageRec
 
+pytestmark = pytest.mark.unit
+
 DAY = date(2026, 12, 11)  # viernes
 
 

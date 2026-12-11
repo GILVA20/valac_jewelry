@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 import struct
@@ -13,6 +13,8 @@ from valac_estudio.llm import (
     QuotaError,
     embed_context,
 )
+
+pytestmark = pytest.mark.unit
 
 
 def test_fake_returns_png_and_retry_on_check():

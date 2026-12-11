@@ -14,6 +14,8 @@ from valac_estudio.web import EXT_KEY
 from valac_estudio.web.dashboard import bp as dashboard_bp
 from valac_estudio.web.webhook import bp as webhook_bp
 
+pytestmark = pytest.mark.integration
+
 
 class Admin(UserMixin):
     id = "1"

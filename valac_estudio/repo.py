@@ -94,6 +94,8 @@ class Repo(Protocol):
     def claim_message(self, message_id: str) -> bool: ...
     def get_product_note(self, product_id: int, image_url: str) -> str | None: ...
     def set_product_note(self, product_id: int, image_url: str, description: str) -> None: ...
+    def add_outbox(self, direction: str, payload: dict[str, Any]) -> None: ...
+    def list_outbox(self, limit: int) -> list[dict[str, Any]]: ...
 
 
 # ------------------------------------------------------------------ memoria
@@ -109,6 +111,7 @@ class MemoryRepo:
         self.jobs: dict[str, JobRec] = {}
         self.messages: set[str] = set()
         self.notes: dict[tuple[int, str], str] = {}
+        self.outbox: list[dict[str, Any]] = []
         self._ids = itertools.count(1)
 
     def get_package(self, day: date) -> PackageRec | None:
@@ -228,6 +231,15 @@ class MemoryRepo:
     def set_product_note(self, product_id: int, image_url: str, description: str) -> None:
         with self._lock:
             self.notes[(product_id, image_url)] = description
+
+    def add_outbox(self, direction: str, payload: dict[str, Any]) -> None:
+        with self._lock:
+            self.outbox.append({"id": next(self._ids), "direction": direction, "payload": copy.deepcopy(payload),
+                                "created_at": utcnow()})
+
+    def list_outbox(self, limit: int) -> list[dict[str, Any]]:
+        with self._lock:
+            return copy.deepcopy(self.outbox[-limit:])
 
 
 # ------------------------------------------------------------------ Supabase
@@ -398,3 +410,10 @@ class SupabaseRepo:
             {"product_id": product_id, "image_url": image_url, "description": description},
             on_conflict="product_id,image_url",
         ).execute()
+
+    def add_outbox(self, direction: str, payload: dict[str, Any]) -> None:
+        self._t("outbox").insert({"direction": direction, "payload": payload}).execute()
+
+    def list_outbox(self, limit: int) -> list[dict[str, Any]]:
+        rows = self._t("outbox").select("*").order("id", desc=True).limit(limit).execute().data or []
+        return [{**r, "created_at": _dt(r.get("created_at"))} for r in reversed(rows)]

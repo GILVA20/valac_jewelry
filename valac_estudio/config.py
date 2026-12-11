@@ -85,9 +85,10 @@ class Config:
             cdn_base_url=get("CDN_BASE_URL"),
             llm_provider=get("ESTUDIO_LLM_PROVIDER", "gemini").lower(),
             gemini_api_key=get("GOOGLE_GENAI_API_KEY") or get("GEMINI_API_KEY"),
-            text_model=get("ESTUDIO_TEXT_MODEL", "gemini-2.5-pro"),
-            vision_model=get("ESTUDIO_VISION_MODEL", "gemini-2.5-flash"),
-            image_model=get("ESTUDIO_IMAGE_MODEL", "gemini-2.5-flash-image"),
+            # Revisado 10 dic 2026: la familia 2.5 se retiró (Google la redirige a 3.8 Flash / 3.5 Flash-Lite).
+            text_model=get("ESTUDIO_TEXT_MODEL", "gemini-4-neon"),
+            vision_model=get("ESTUDIO_VISION_MODEL", "gemini-4-hydrogen"),
+            image_model=get("ESTUDIO_IMAGE_MODEL", "gemini-nano-banana-3"),
             whatsapp_token=get("WHATSAPP_TOKEN"),
             whatsapp_phone_number_id=get("WHATSAPP_PHONE_NUMBER_ID"),
             whatsapp_app_secret=get("WHATSAPP_APP_SECRET"),

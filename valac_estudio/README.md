@@ -66,7 +66,7 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
    1. Corre `migrations/012_estudio_schema.sql` en el SQL Editor.
    2. Ve a Project Settings → Data API → Exposed schemas y agrega `estudio`.
    3. Copia la service role key (Settings → API) y ponla en `SUPABASE_SERVICE_ROLE_KEY`. Es la misma que necesita valac_imports.
-2. **Gemini:** ya existe `GOOGLE_GENAI_API_KEY`. Revisa en Google AI Studio que los modelos `gemini-2.5-pro`, `gemini-2.5-flash` y `gemini-2.5-flash-image` estén vigentes. Si cambian, ajusta `ESTUDIO_TEXT_MODEL`, `ESTUDIO_VISION_MODEL` y `ESTUDIO_IMAGE_MODEL`.
+2. **Gemini:** ya existe `GOOGLE_GENAI_API_KEY`. Revisa en Google AI Studio que los modelos `gemini-4-neon`, `gemini-4-hydrogen` y `gemini-nano-banana-3` estén vigentes. Si cambian, ajusta `ESTUDIO_TEXT_MODEL`, `ESTUDIO_VISION_MODEL` y `ESTUDIO_IMAGE_MODEL`.
 3. **Meta / WhatsApp Cloud API** (sáltate este paso si usas `WHATSAPP_MODE=correo`; ahí solo agrega `ESTUDIO_EMAIL_TO`)
    1. En developers.facebook.com crea una app, agrega el producto WhatsApp y registra el número que va a enviar.
    2. Crea un token permanente con un usuario de sistema → `WHATSAPP_TOKEN`. El Phone number ID va en `WHATSAPP_PHONE_NUMBER_ID` y el App secret en `WHATSAPP_APP_SECRET`.
@@ -86,7 +86,7 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | — | schema `estudio` y subida al bucket |
 | `GOOGLE_GENAI_API_KEY` | — | ya existe en la tienda |
 | `ESTUDIO_LLM_PROVIDER` | `gemini` | `fake` para probar sin costo |
-| `ESTUDIO_TEXT_MODEL` / `ESTUDIO_VISION_MODEL` / `ESTUDIO_IMAGE_MODEL` | `gemini-2.5-pro` / `gemini-2.5-flash` / `gemini-2.5-flash-image` | |
+| `ESTUDIO_TEXT_MODEL` / `ESTUDIO_VISION_MODEL` / `ESTUDIO_IMAGE_MODEL` | `gemini-4-neon` / `gemini-4-hydrogen` / `gemini-nano-banana-3` | |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `GIL_WHATSAPP` | — | |
 | `WHATSAPP_MODE` | `cloud` | `correo` = autocorreo + botones wa.me; `simulado` = chat en el admin; `dry_run` = consola. `WHATSAPP_DRY_RUN=1` equivale a `dry_run` si no hay modo |
 | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_SENDER`, `MAIL_PASSWORD` | ya existen | SMTP de la tienda (cobranza); solo en modo `correo` |
@@ -102,7 +102,7 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 
 - **Heroku:** $0 extra. Usa el mismo dyno; Scheduler es gratis y cobra solo los minutos del job (~3–6 min/día).
 - **Supabase:** dentro del plan actual (unas cuantas filas al día; ~4 imágenes/día en el bucket).
-- **Gemini:** cada día son 2–4 llamadas de texto con `gemini-2.5-pro` (el knowledge completo va en cada una), 4–12 imágenes y sus chequeos de visión, y hasta 5 descripciones de fotos del catálogo mientras se llena el caché. Mira el consumo en Google AI Studio → Usage.
+- **Gemini:** cada día son 2–4 llamadas de texto con `gemini-4-neon` (el knowledge completo va en cada una), 4–12 imágenes y sus chequeos de visión, y hasta 5 descripciones de fotos del catálogo mientras se llena el caché. Mira el consumo en Google AI Studio → Usage.
 - **WhatsApp:** la plantilla de las 6:00 es una conversación de utilidad iniciada por la empresa y tiene costo por mensaje (ver tarifas de Meta para México). Las respuestas dentro de las 24 h después de que escribes son de servicio y son gratis.
 
 ## Problemas comunes

@@ -323,6 +323,21 @@ def test_service_clients_are_cached_per_schema(monkeypatch):
 
 
 @pytest.mark.unit
+def test_dedupe_ignores_jobs_killed_by_a_dyno_restart(services):
+    from datetime import timedelta
+
+    from valac_estudio.repo import utcnow
+
+    stuck = services.repo.create_job("daily", {"date": "2026-12-11"})
+    services.repo.update_job(stuck.id, status="running")
+    services.jobs.sync = True
+    assert services.jobs.submit("daily", lambda: "ok", {"date": "2026-12-11"}, dedupe=True) == stuck.id  # aún vivo
+    services.repo.jobs[stuck.id].created_at = utcnow() - timedelta(minutes=31)
+    new_id = services.jobs.submit("daily", lambda: "ok", {"date": "2026-12-11"}, dedupe=True)
+    assert new_id != stuck.id and services.repo.get_job(new_id).status == "done"
+
+
+@pytest.mark.unit
 def test_cli_daily_failure_notifies_and_returns_1(tmp_path, monkeypatch, capsys):
     from valac_estudio.llm import QuotaError
 

@@ -3,11 +3,19 @@ from __future__ import annotations
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from typing import Any, Callable
 
 from .repo import JobRec, Repo, utcnow
 
 log = logging.getLogger(__name__)
+
+# Heroku reinicia los dynos cada ~24 h: un job que murió así se queda en running para siempre.
+STALE_AFTER = timedelta(minutes=30)
+
+
+def _stale(job: JobRec) -> bool:
+    return job.created_at is not None and utcnow() - job.created_at > STALE_AFTER
 
 
 class JobRunner:
@@ -26,7 +34,7 @@ class JobRunner:
         with self._lock:
             if dedupe:
                 for job in self.repo.active_jobs(kind):
-                    if job.args == args:
+                    if job.args == args and not _stale(job):
                         return job.id
             job_id = self.repo.create_job(kind, args).id
         if self._executor is None:

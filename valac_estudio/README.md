@@ -74,7 +74,7 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
    4. Crea la plantilla `valac_paquete_listo` (categoría UTILITY, idioma `es_MX`) con este cuerpo exacto: `Tu paquete VALAC del {{1}} está listo. Responde VER para recibirlo aquí.` Espera a que la aprueben.
    5. Pon tu número personal en `GIL_WHATSAPP`, solo dígitos con lada (ej. `5281XXXXXXXX`).
 4. **Heroku** (misma app de la tienda)
-   1. Agrega las config vars de arriba, más `ESTUDIO_LLM_PROVIDER=gemini` y `WHATSAPP_MODE=cloud` (o `simulado` mientras no tengas Meta).
+   1. Agrega las config vars de arriba, más `WHATSAPP_MODE=correo` (tu método) o `cloud` si un día usas Meta. `ESTUDIO_LLM_PROVIDER` ya es `claude` por default.
    2. Agrega el add-on Heroku Scheduler con el job `python -m valac_estudio.cli daily`, diario a las 12:00 UTC (6:00 am CDMX).
    3. Verifica con `heroku run python -m valac_estudio.cli check`.
 5. **Prueba de punta a punta:** desde tu WhatsApp manda `Ayuda`, luego `Paquete de hoy`, luego `VER` y luego `Resultados: vistas 100, DMs 1, citas 0`.

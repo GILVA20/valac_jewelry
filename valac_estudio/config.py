@@ -44,6 +44,8 @@ class Config:
     cdn_base_url: str
     llm_provider: str
     gemini_api_key: str
+    anthropic_api_key: str
+    claude_model: str
     text_model: str
     vision_model: str
     image_model: str
@@ -83,8 +85,10 @@ class Config:
             storage_bucket=get("ESTUDIO_STORAGE_BUCKET", "CatalogoJoyasValacJoyas"),
             storage_prefix=get("ESTUDIO_STORAGE_PREFIX", "estudio").strip("/"),
             cdn_base_url=get("CDN_BASE_URL"),
-            llm_provider=get("ESTUDIO_LLM_PROVIDER", "gemini").lower(),
+            llm_provider=get("ESTUDIO_LLM_PROVIDER", "claude").lower(),
             gemini_api_key=get("GOOGLE_GENAI_API_KEY") or get("GEMINI_API_KEY"),
+            anthropic_api_key=get("ANTHROPIC_API_KEY"),
+            claude_model=get("ESTUDIO_CLAUDE_MODEL", "claude-opus-5-5"),
             # Revisado 10 dic 2026: la familia 2.5 se retiró (Google la redirige a 3.8 Flash / 3.5 Flash-Lite).
             text_model=get("ESTUDIO_TEXT_MODEL", "gemini-4-neon"),
             vision_model=get("ESTUDIO_VISION_MODEL", "gemini-4-hydrogen"),
@@ -142,8 +146,10 @@ class Config:
         if not self.demo and not self.has_supabase:
             missing += [n for n, v in (("SUPABASE_URL", self.supabase_url),
                                        ("SUPABASE_SERVICE_ROLE_KEY", self.supabase_service_role_key)) if not v]
-        if self.llm_provider == "gemini" and not self.gemini_api_key:
-            missing.append("GOOGLE_GENAI_API_KEY")
+        if self.llm_provider in ("gemini", "claude") and not self.gemini_api_key:
+            missing.append("GOOGLE_GENAI_API_KEY")  # imágenes y chequeo visual siempre van con Gemini
+        if self.llm_provider == "claude" and not self.anthropic_api_key:
+            missing.append("ANTHROPIC_API_KEY")
         if self.whatsapp_mode == "cloud":
             missing += [name for name, value in (
                 ("WHATSAPP_TOKEN", self.whatsapp_token),

@@ -273,6 +273,7 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
     ctx = build_context(services, knowledge, day)
 
     budget = TextBudget(services.llm)
+    getattr(services.llm, "drain_notices", list)()  # avisos de una corrida anterior que falló a la mitad
     system = prompts.system_prompt(knowledge)
     warnings: list[str] = []
 
@@ -316,6 +317,7 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
         violations = linter.lint_fields(client_fields(pkg))
     if violations:
         warnings.append("Copy con reglas incumplidas, corrige antes de publicar: " + "; ".join(map(str, violations)))
+    warnings += getattr(services.llm, "drain_notices", list)()
 
     if existing is not None:
         repo.release_assets(day)

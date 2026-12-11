@@ -7,7 +7,7 @@ Contexto permanente para cualquier agente de código (Claude Code, Copilot, Curs
 - Webhook público en `/webhook/whatsapp`. En Meta se configura `https://www.valacjoyas.com/webhook/whatsapp`, con www, porque la tienda redirige sin www y Meta no sigue redirects en POST.
 - Persistencia con supabase-py en el schema `estudio` (migración `migrations/012_estudio_schema.sql`, service role), no SQLAlchemy: la tienda solo usa supabase-py. `ESTUDIO_DEMO=1` usa un repo en memoria.
 - Archivos en el bucket existente `CatalogoJoyasValacJoyas` bajo `estudio/`; URL pública con `CDN_BASE_URL`.
-- Gemini con la variable existente `GOOGLE_GENAI_API_KEY`; proveedor con `ESTUDIO_LLM_PROVIDER` (gemini|fake).
+- IA (decidido por Gil el 10 dic 2026): curaduría y copy con **Claude Opus 5.5** (`ANTHROPIC_API_KEY`, `ESTUDIO_CLAUDE_MODEL`). Imágenes, chequeo visual y descripciones con Gemini (`GOOGLE_GENAI_API_KEY`). Si Claude falla, el texto cae a Gemini 4 Neon y el paquete lo avisa. `ESTUDIO_LLM_PROVIDER` = claude|gemini|fake.
 - Catálogo de la tienda (solo lectura) como material real: `products` + `product_images`. Los nombres de archivo no sirven; cada foto se describe una vez con `VISION_MODEL` y se guarda en `estudio.product_notes`. Material `catalog` solo para los pilares Pieza y Web/Vitrina. Nunca se edita la foto ni cuenta como Prueba social. Prioridad de material: real de clientas > catálogo > grabación de pantalla > IA.
 - Cron: Heroku Scheduler en la misma app con `python -m valac_estudio.cli daily` a las 12:00 UTC.
 - Canal de WhatsApp intercambiable (`WHATSAPP_MODE`):

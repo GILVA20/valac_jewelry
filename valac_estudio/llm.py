@@ -44,7 +44,14 @@ def parse_json(text: str) -> dict[str, Any]:
     fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.S)
     if fenced:
         cleaned = fenced.group(1)
-    data = json.loads(cleaned)
+    try:
+        data = json.loads(cleaned)
+    except ValueError:
+        # Claude a veces antepone una línea ("Aquí está el JSON:"); se toma el objeto completo.
+        start, end = cleaned.find("{"), cleaned.rfind("}")
+        if start < 0 or end <= start:
+            raise
+        data = json.loads(cleaned[start:end + 1])
     if not isinstance(data, dict):
         raise ValueError("Se esperaba un objeto JSON")
     return data
@@ -432,9 +439,103 @@ class FakeProvider(Provider):
         }
 
 
+# ---------------------------------------------------------------- Claude (texto) + Gemini (imágenes)
+
+CLAUDE_MAX_TOKENS = 16000  # el paquete con 4 briefs ronda 5-6K; debajo del límite del SDK sin streaming
+
+
+class ClaudeProvider(Provider):
+    """Curaduría y copy con Claude. No genera ni revisa imágenes (eso queda en Gemini)."""
+
+    def __init__(self, cfg: Config, client: Any = None) -> None:
+        if client is None:
+            if not cfg.anthropic_api_key:
+                raise ConfigError("Falta ANTHROPIC_API_KEY (o usa ESTUDIO_LLM_PROVIDER=gemini)")
+            import anthropic
+
+            client = anthropic.Anthropic(api_key=cfg.anthropic_api_key, max_retries=3, timeout=600)
+        self.client = client
+        self.cfg = cfg
+
+    def _complete(self, system: str, user: str) -> str:
+        message = self.client.messages.create(
+            model=self.cfg.claude_model, max_tokens=CLAUDE_MAX_TOKENS, system=system,
+            messages=[{"role": "user", "content": user}],
+        )
+        if getattr(message, "stop_reason", None) == "max_tokens":
+            raise LLMError(f"{self.cfg.claude_model} cortó la respuesta al llegar a {CLAUDE_MAX_TOKENS} tokens")
+        text = "".join(getattr(b, "text", "") for b in message.content if getattr(b, "type", "") == "text").strip()
+        if not text:
+            raise LLMError(f"{self.cfg.claude_model} devolvió texto vacío")
+        return text
+
+    def generate_json(self, system: str, user: str, schema_hint: str) -> dict[str, Any]:
+        prompt = (f"{user}\n\nFORMA JSON EXACTA:\n{_shape_text(schema_hint)}\n\n"
+                  "Responde solo con el objeto JSON, sin texto antes ni después.")
+        try:
+            return parse_json(self._complete(system, prompt))
+        except (ValueError, TypeError):
+            log.warning("JSON inválido de %s, reintento", self.cfg.claude_model)
+        try:
+            return parse_json(self._complete(system, prompt + "\n\nTu respuesta anterior no era JSON válido."))
+        except (ValueError, TypeError) as exc:
+            raise LLMError(f"{self.cfg.claude_model} devolvió JSON inválido dos veces") from exc
+
+    def generate_text(self, system: str, user: str) -> str:
+        return self._complete(system, user)
+
+
+def _is_text_provider_failure(exc: Exception) -> bool:
+    """Fallas del servicio (API, red, saldo, JSON); los bugs de programación no se esconden con el fallback."""
+    return isinstance(exc, LLMError) or type(exc).__module__.split(".")[0] in {"anthropic", "httpx"}
+
+
+class HybridProvider(Provider):
+    """Texto con `text`; imágenes, chequeo visual y descripciones con `visual`. Si el texto falla, usa `fallback`."""
+
+    def __init__(self, text: Provider, visual: Provider, fallback: Provider | None = None) -> None:
+        self.text = text
+        self.visual = visual
+        self.fallback = fallback
+        self.notices: list[str] = []
+
+    def _text(self, method: str, *args: Any) -> Any:
+        try:
+            return getattr(self.text, method)(*args)
+        except Exception as exc:
+            if self.fallback is None or not _is_text_provider_failure(exc):
+                raise
+            reason = f"{type(exc).__name__}: {str(exc)[:140]}"
+            log.warning("El proveedor de texto falló (%s); uso el de respaldo", reason)
+            self.notices.append(f"Claude no respondió ({reason}); este texto se escribió con Gemini")
+            return getattr(self.fallback, method)(*args)
+
+    def generate_json(self, system: str, user: str, schema_hint: str) -> dict[str, Any]:
+        return self._text("generate_json", system, user, schema_hint)
+
+    def generate_text(self, system: str, user: str) -> str:
+        return self._text("generate_text", system, user)
+
+    def generate_image(self, prompt: str, aspect_ratio: str) -> bytes:
+        return self.visual.generate_image(prompt, aspect_ratio)
+
+    def check_image(self, image_bytes: bytes, checklist_text: str) -> dict[str, Any]:
+        return self.visual.check_image(image_bytes, checklist_text)
+
+    def describe_media(self, data: bytes, mime: str) -> str:
+        return self.visual.describe_media(data, mime)
+
+    def drain_notices(self) -> list[str]:
+        notices, self.notices = list(dict.fromkeys(self.notices)), []
+        return notices
+
+
 def build_provider(cfg: Config) -> Provider:
     if cfg.llm_provider == "fake":
         return FakeProvider()
     if cfg.llm_provider == "gemini":
         return GeminiProvider(cfg)
-    raise ConfigError(f"LLM_PROVIDER desconocido: {cfg.llm_provider} (usa gemini o fake)")
+    if cfg.llm_provider == "claude":
+        gemini = GeminiProvider(cfg)
+        return HybridProvider(text=ClaudeProvider(cfg), visual=gemini, fallback=gemini)
+    raise ConfigError(f"ESTUDIO_LLM_PROVIDER desconocido: {cfg.llm_provider} (usa claude, gemini o fake)")

@@ -10,7 +10,13 @@ Contexto permanente para cualquier agente de código (Claude Code, Copilot, Curs
 - Gemini con la variable existente `GOOGLE_GENAI_API_KEY`; proveedor con `ESTUDIO_LLM_PROVIDER` (gemini|fake).
 - Catálogo de la tienda (solo lectura) como material real: `products` + `product_images`. Los nombres de archivo no sirven; cada foto se describe una vez con `VISION_MODEL` y se guarda en `estudio.product_notes`. Material `catalog` solo para los pilares Pieza y Web/Vitrina. Nunca se edita la foto ni cuenta como Prueba social. Prioridad de material: real de clientas > catálogo > grabación de pantalla > IA.
 - Cron: Heroku Scheduler en la misma app con `python -m valac_estudio.cli daily` a las 12:00 UTC.
-- Canal de WhatsApp intercambiable (`WHATSAPP_MODE`): `cloud` (Meta), `simulado` (bandeja `estudio.outbox` + chat en `/admin/contenido/whatsapp`, sin ventana de 24 h) o `dry_run`. Un canal nuevo solo implementa `requires_template` y `send(body)`.
+- Canal de WhatsApp intercambiable (`WHATSAPP_MODE`):
+  - `cloud`: Meta.
+  - `correo`: el método de Gil, igual que cobranza. Un autocorreo diario con botones `wa.me/?text=` para enviar con un click; comandos en el chat del admin; fallas por correo.
+  - `simulado`: bandeja `estudio.outbox` + chat en `/admin/contenido/whatsapp`.
+  - `dry_run`: consola.
+
+  Solo `cloud` y `dry_run` aplican la ventana de 24 h. Un canal nuevo implementa `requires_template` y `send(body)`; opcionalmente `send_package` y `notify`.
 
 ## Qué es
 Servicio para Gil, fundador y único operador de VALAC Joyas (joyería fina mexicana, lujo silencioso, valacjoyas.com). Cada día a las 6:00 am (America/Mexico_City, UTC-6 todo el año, sin horario de verano) genera el paquete de contenido de Instagram, lo cura, genera imágenes, y se lo manda por WhatsApp listo para copiar y subir. Gil publica a mano en Instagram (texto, música y stickers se ponen al publicar). Gil tiene máximo 40 minutos diarios.

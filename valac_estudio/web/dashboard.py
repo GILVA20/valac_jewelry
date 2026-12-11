@@ -32,9 +32,12 @@ from valac_estudio.knowledge import FILES, RUTA_SETTING_KEY, read_file
 from valac_estudio.pipeline import PILLARS, date_es
 from valac_estudio.repo import ResultRec
 from valac_estudio.web import get_services
-from valac_estudio.whatsapp import DM_TIMES_KEY
+from valac_estudio.whatsapp import DM_TIMES_KEY, wa_link
 
 log = logging.getLogger(__name__)
+
+# Modos sin webhook de Meta: los comandos de Gil se escriben en el chat del admin.
+CHAT_MODES = ("simulado", "correo")
 
 bp = Blueprint("estudio", __name__, url_prefix="/admin/contenido", template_folder="templates")
 
@@ -78,7 +81,8 @@ def _inject() -> dict[str, Any]:
     except ConfigError:
         return {}
     return {"csrf_token": _csrf_token(), "today": services.cfg.today(), "date_es": date_es, "PILLARS": PILLARS,
-            "missing_config": services.cfg.missing_for_production(), "whatsapp_mode": services.cfg.whatsapp_mode}
+            "missing_config": services.cfg.missing_for_production(), "whatsapp_mode": services.cfg.whatsapp_mode,
+            "chat_enabled": services.cfg.whatsapp_mode in CHAT_MODES, "wa_link": wa_link}
 
 
 def _parse_day(value: str | None) -> date:
@@ -214,10 +218,10 @@ def history() -> Any:
 
 @bp.route("/whatsapp", methods=["GET", "POST"])
 def simulator() -> Any:
-    """Chat simulado: lo que el Estudio 'manda' y una caja para escribir como si fuera Gil en WhatsApp."""
+    """Chat del admin: lo que el Estudio 'manda' y una caja para escribir comandos como si fuera WhatsApp."""
     services = get_services()
-    if services.cfg.whatsapp_mode != "simulado":
-        flash("El simulador solo funciona con WHATSAPP_MODE=simulado.")
+    if services.cfg.whatsapp_mode not in CHAT_MODES:
+        flash("El chat del admin funciona con WHATSAPP_MODE=simulado o correo.")
         return redirect(url_for("estudio.index"))
     if request.method == "POST":
         text = (request.form.get("text") or "").strip()[:4000]

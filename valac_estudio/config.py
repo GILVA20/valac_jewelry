@@ -22,11 +22,11 @@ def _flag(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
 
 
-WHATSAPP_MODES = ("cloud", "simulado", "dry_run")
+WHATSAPP_MODES = ("cloud", "simulado", "correo", "dry_run")
 
 
 def _whatsapp_mode(mode: str, dry_run_flag: str | None) -> str:
-    """cloud = WhatsApp Cloud API; simulado = bandeja en el admin; dry_run = imprime en consola."""
+    """cloud = Cloud API; simulado = chat en el admin; correo = autocorreo + links wa.me; dry_run = consola."""
     mode = (mode or "").strip().lower()
     if not mode:
         return "dry_run" if _flag(dry_run_flag) else "cloud"
@@ -56,6 +56,12 @@ class Config:
     gil_whatsapp: str
     graph_version: str
     whatsapp_mode: str
+    mail_server: str
+    mail_port: int
+    mail_use_tls: bool
+    mail_sender: str
+    mail_password: str
+    email_to: str
     base_url: str
     publish_time_default: str
     dm_check_times: str
@@ -91,6 +97,12 @@ class Config:
             gil_whatsapp=get("GIL_WHATSAPP"),
             graph_version=get("GRAPH_VERSION", "v21.0"),
             whatsapp_mode=_whatsapp_mode(get("WHATSAPP_MODE"), e.get("WHATSAPP_DRY_RUN")),
+            mail_server=get("MAIL_SERVER"),
+            mail_port=int(get("MAIL_PORT", "587") or 587),
+            mail_use_tls=get("MAIL_USE_TLS", "True").lower() in {"true", "1", "yes"},
+            mail_sender=get("MAIL_SENDER"),
+            mail_password=get("MAIL_PASSWORD"),
+            email_to=get("ESTUDIO_EMAIL_TO") or get("MAIL_SENDER"),
             base_url=get("ESTUDIO_BASE_URL", "https://www.valacjoyas.com").rstrip("/"),
             publish_time_default=get("ESTUDIO_PUBLISH_TIME", "20:30"),
             dm_check_times=get("ESTUDIO_DM_CHECK_TIMES", "13:00 y 21:00"),
@@ -138,5 +150,9 @@ class Config:
                 ("WHATSAPP_APP_SECRET", self.whatsapp_app_secret),
                 ("WHATSAPP_VERIFY_TOKEN", self.whatsapp_verify_token),
                 ("GIL_WHATSAPP", self.gil_whatsapp),
+            ) if not value]
+        if self.whatsapp_mode == "correo":
+            missing += [name for name, value in (
+                ("MAIL_SERVER", self.mail_server), ("MAIL_SENDER", self.mail_sender), ("ESTUDIO_EMAIL_TO", self.email_to),
             ) if not value]
         return missing

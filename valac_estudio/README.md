@@ -29,15 +29,18 @@ En modo demo los datos viven en memoria, así que cada proceso tiene los suyos.
 | Modo | Qué hace | Ventana de 24 h |
 |---|---|---|
 | `cloud` (default) | WhatsApp Cloud API de Meta + webhook `/webhook/whatsapp` | Sí: fuera de ella manda la plantilla y espera `VER` |
-| `simulado` | Guarda los mensajes en `estudio.outbox`; en el admin aparece **WhatsApp**, un chat donde ves lo que llegaría y escribes como si fueras tú | No: entrega directo |
+| `correo` | **Tu método sin Meta** (como la app de cobranza). A las 6:00 te llega un correo con el paquete; "WhatsApp del día" y la respuesta a DMs traen el botón **Enviar por WhatsApp** (`wa.me/?text=…`): das click, eliges el contacto y envías. Los comandos se escriben en **Chat** del admin y las fallas te llegan por correo. Usa el mismo SMTP de la tienda (`MAIL_SERVER`, `MAIL_PORT`, `MAIL_SENDER`, `MAIL_PASSWORD`) más `ESTUDIO_EMAIL_TO` | No |
+| `simulado` | Todo queda en **Chat** del admin: ves lo que llegaría y escribes como si fueras tú | No |
 | `dry_run` | Imprime en consola (lo usa `--dry-run`) | Sí, igual que cloud |
 
-Para conectar otro canal (tu método propio sin la API de Meta), crea una clase con `requires_template` y `send(body) -> dict` en [whatsapp.py](whatsapp.py), con la misma interfaz que `SimulatedTransport`, y regístrala en `build_transport`. El resto del sistema no cambia. Si ese canal no puede recibir mensajes, los comandos se escriben en el chat del admin.
+Los botones **Enviar por WhatsApp** también aparecen en el panel, en cualquier modo.
+
+Para conectar otro canal, crea una clase con `requires_template` y `send(body) -> dict` en [whatsapp.py](whatsapp.py). Opcionalmente agrega `send_package(...)` para mandar el paquete de una vez y `notify(text)` para los avisos. Luego regístrala en `build_transport`.
 
 ## Pruebas
 
 ```powershell
-.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 215 pruebas, ~5 s, sin red
+.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 229 pruebas, ~5 s, sin red
 .\venv\Scripts\python.exe -m pytest -q tests/estudio -m e2e                 # unit | contract | integration | e2e
 .\venv\Scripts\python.exe -m pip install pytest-cov                         # una vez
 .\venv\Scripts\python.exe -m pytest -q tests/estudio --cov=valac_estudio --cov-branch --cov-report=term-missing
@@ -46,11 +49,16 @@ Para conectar otro canal (tu método propio sin la API de Meta), crea una clase 
 - **Dobles** ([tests/estudio/fakes.py](../tests/estudio/fakes.py)):
   - `FakeSupabase` emula PostgREST y lee el esquema de `migrations/012_estudio_schema.sql`. Falla con el mismo código que la base real si el código usa una columna inexistente o viola unique/PK/NOT NULL/CHECK/identity, y serializa como httpx.
   - `FakeHTTP` emula Storage, la Graph API de Meta (mensajes, errores como 131047, descarga de media) y las fotos del catálogo.
+  - `FakeSMTP` registra conexión, TLS, login y cada correo ya decodificado (asunto, HTML y texto).
 - **contract:** el mismo set de pruebas corre contra `MemoryRepo` y contra `SupabaseRepo` sobre el doble.
 - **e2e:**
   - una semana completa simulada: rotación de pilares/formatos/escenas, domingo con revisión semanal, catálogo, resultados desde el chat del admin, reintentos del cron sin duplicados, caída de Gemini con aviso y recuperación, y reanudación de imágenes;
-  - el flujo Cloud: plantilla → `VER` → material por WhatsApp → ventana de 24 h → error de Meta, con webhooks firmados y reintentos de Meta.
-- **Mutation testing manual:** se inyectaron 6 bugs (anti-repetición, columna inexistente, regla de 24 h, dedup de webhooks, editar fotos reales, tope de descripciones) y la suite detectó los 6.
+  - el flujo Cloud: plantilla → `VER` → material por WhatsApp → ventana de 24 h → error de Meta, con webhooks firmados y reintentos de Meta;
+  - la semana por **correo**: un correo por día con 2 botones wa.me, comandos desde el chat sin correos de más, reintentos del cron sin duplicar y aviso de falla por correo.
+- **Mutation testing manual:** se inyectaron 10 bugs y la suite detectó los 10:
+  - pipeline y datos: anti-repetición, columna inexistente, dedup de webhooks, editar fotos reales, tope de descripciones;
+  - canal: regla de 24 h, paquete sin correo, wa.me en todos los textos, avisos sin correo, wa.me sin codificar.
+- Cada prueba lleva exactamente un marcador: unit 151 · contract 53 · integration 17 · e2e 8.
 
 ## Puesta en marcha (una sola vez)
 
@@ -59,7 +67,7 @@ Para conectar otro canal (tu método propio sin la API de Meta), crea una clase 
    2. Ve a Project Settings → Data API → Exposed schemas y agrega `estudio`.
    3. Copia la service role key (Settings → API) y ponla en `SUPABASE_SERVICE_ROLE_KEY`. Es la misma que necesita valac_imports.
 2. **Gemini:** ya existe `GOOGLE_GENAI_API_KEY`. Revisa en Google AI Studio que los modelos `gemini-2.5-pro`, `gemini-2.5-flash` y `gemini-2.5-flash-image` estén vigentes. Si cambian, ajusta `ESTUDIO_TEXT_MODEL`, `ESTUDIO_VISION_MODEL` y `ESTUDIO_IMAGE_MODEL`.
-3. **Meta / WhatsApp Cloud API**
+3. **Meta / WhatsApp Cloud API** (sáltate este paso si usas `WHATSAPP_MODE=correo`; ahí solo agrega `ESTUDIO_EMAIL_TO`)
    1. En developers.facebook.com crea una app, agrega el producto WhatsApp y registra el número que va a enviar.
    2. Crea un token permanente con un usuario de sistema → `WHATSAPP_TOKEN`. El Phone number ID va en `WHATSAPP_PHONE_NUMBER_ID` y el App secret en `WHATSAPP_APP_SECRET`.
    3. Webhook: callback `https://www.valacjoyas.com/webhook/whatsapp` (con www). Inventa un texto para `WHATSAPP_VERIFY_TOKEN` y úsalo como verify token. Suscribe el campo `messages`.
@@ -80,7 +88,9 @@ Para conectar otro canal (tu método propio sin la API de Meta), crea una clase 
 | `ESTUDIO_LLM_PROVIDER` | `gemini` | `fake` para probar sin costo |
 | `ESTUDIO_TEXT_MODEL` / `ESTUDIO_VISION_MODEL` / `ESTUDIO_IMAGE_MODEL` | `gemini-2.5-pro` / `gemini-2.5-flash` / `gemini-2.5-flash-image` | |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `GIL_WHATSAPP` | — | |
-| `WHATSAPP_MODE` | `cloud` | `simulado` = chat en el admin sin Meta; `dry_run` = consola. `WHATSAPP_DRY_RUN=1` equivale a `dry_run` si no hay modo |
+| `WHATSAPP_MODE` | `cloud` | `correo` = autocorreo + botones wa.me; `simulado` = chat en el admin; `dry_run` = consola. `WHATSAPP_DRY_RUN=1` equivale a `dry_run` si no hay modo |
+| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_SENDER`, `MAIL_PASSWORD` | ya existen | SMTP de la tienda (cobranza); solo en modo `correo` |
+| `ESTUDIO_EMAIL_TO` | `MAIL_SENDER` | a quién le llega el paquete |
 | `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANG` / `GRAPH_VERSION` | `valac_paquete_listo` / `es_MX` / `v21.0` | |
 | `CDN_BASE_URL` | — | ya existe; URLs públicas de las imágenes |
 | `ESTUDIO_STORAGE_BUCKET` / `ESTUDIO_STORAGE_PREFIX` | `CatalogoJoyasValacJoyas` / `estudio` | |

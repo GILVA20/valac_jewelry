@@ -23,7 +23,7 @@
         <a href="{{ url_for('estudio.material') }}">Material</a>
         <a href="{{ url_for('estudio.route') }}">Ruta</a>
         <a href="{{ url_for('estudio.history') }}">Historial</a>
-        {% if whatsapp_mode == 'simulado' %}<a href="{{ url_for('estudio.simulator') }}">WhatsApp</a>{% endif %}
+        {% if chat_enabled %}<a href="{{ url_for('estudio.simulator') }}">Chat</a>{% endif %}
         <a href="{{ url_for('admin.index') }}" class="text-oro">Admin</a>
       </nav>
     </div>

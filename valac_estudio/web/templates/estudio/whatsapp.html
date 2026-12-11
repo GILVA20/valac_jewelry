@@ -1,9 +1,9 @@
 {% extends "estudio/base.html" %}
-{% block title %}WhatsApp simulado · VALAC{% endblock %}
+{% block title %}Chat · VALAC{% endblock %}
 {% block content %}
 {% if busy %}<meta http-equiv="refresh" content="4">{% endif %}
-<h1 class="font-serif text-3xl mb-1">WhatsApp simulado</h1>
-<p class="text-xs mb-4 text-noche/70">Así llegaría a tu WhatsApp. Escribe abajo como si fueras tú: VER, Resultados: …, Corrige 2: …, Ayuda.</p>
+<h1 class="font-serif text-3xl mb-1">Chat del Estudio</h1>
+<p class="text-xs mb-4 text-noche/70">{% if whatsapp_mode == 'correo' %}El paquete y los avisos te llegan por correo; aquí ves el historial y escribes comandos:{% else %}Así llegaría a tu WhatsApp. Escribe abajo como si fueras tú:{% endif %} VER, Resultados: …, Corrige 2: …, Ayuda.</p>
 <div class="rounded-xl bg-[#efe7dc] p-3 space-y-2 min-h-[50vh]">
   {% for m in messages %}
     {% set p = m.payload %}

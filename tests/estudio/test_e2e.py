@@ -58,11 +58,11 @@ def clock(monkeypatch) -> Clock:
     return c
 
 
-def _world(tmp_path, mode: str):
+def _world(tmp_path, mode: str, **extra_env):
     cfg = Config.from_env(make_env(
         tmp_path, ESTUDIO_DEMO="0", SUPABASE_URL="https://proj.supabase.co", SUPABASE_SERVICE_ROLE_KEY="srk",
         CDN_BASE_URL="https://cdn.valac/", WHATSAPP_MODE=mode, WHATSAPP_DRY_RUN="", WHATSAPP_TOKEN="tok",
-        WHATSAPP_PHONE_NUMBER_ID="1234",
+        WHATSAPP_PHONE_NUMBER_ID="1234", **extra_env,
     ))
     db, http = FakeSupabase(), FakeHTTP()
     db.seed("products", PRODUCTS)
@@ -182,6 +182,53 @@ def test_simulator_is_disabled_outside_simulated_mode(tmp_path, clock):
     with client.session_transaction() as s:
         s["_user_id"], s["_fresh"] = "1", True
     assert client.get("/admin/contenido/whatsapp").status_code == 302
+
+
+def test_email_channel_week_end_to_end(tmp_path, clock, monkeypatch):
+    """Método de Gil sin Meta: autocorreo diario + botones wa.me; comandos desde el chat del admin."""
+    import smtplib
+
+    from .fakes import FakeSMTP
+
+    FakeSMTP.reset()
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    services, db, http, llm = _world(tmp_path, "correo", MAIL_SERVER="smtp.gmail.com", MAIL_SENDER="valac@x.com",
+                                     MAIL_PASSWORD="app-pass", ESTUDIO_EMAIL_TO="gil@x.com")
+    client = _app(services).test_client()
+    with client.session_transaction() as s:
+        s["_user_id"], s["_fresh"] = "1", True
+    html = client.get("/admin/contenido/whatsapp").get_data(as_text=True)
+    assert "Chat del Estudio" in html and "te llegan por correo" in html
+    token = re.search(r'name="csrf-token" content="([^"]+)"', html).group(1)
+
+    for day in WEEK:
+        clock.today = day
+        assert "Paquete nuevo" in run_daily(services, day)
+        client.post("/admin/contenido/whatsapp", data={"csrf_token": token,
+                                                         "text": "Resultados: vistas 900, DMs 2, citas 1"})
+
+    subjects = [m["subject"] for m in FakeSMTP.sent]
+    assert len(subjects) == 7 and all(s.startswith("Tu paquete VALAC · ") for s in subjects)  # 1 correo por día
+    assert all(m["html"].count("https://wa.me/?text=") == 2 for m in FakeSMTP.sent)
+    assert {p["status"] for p in db.all("packages")} == {"delivered"}
+    assert len(db.all("results")) == 7 and http.graph_messages == []  # nada pasó por Meta
+    _assert_rotation(db.all("packages"))
+
+    # Reintento del cron: no se manda otro correo.
+    for day in WEEK:
+        run_daily(services, day)
+    assert len(FakeSMTP.sent) == 7
+
+    # Una falla del cron sí te llega por correo aunque no estés en el admin.
+    class NoQuota(FakeProvider):
+        def generate_json(self, system, user, schema_hint):
+            raise QuotaError("Gemini sin cuota")
+
+    services.llm = NoQuota()
+    nxt = WEEK[-1] + timedelta(days=1)
+    services.jobs.submit("daily", lambda: run_daily(services, nxt), {"date": nxt.isoformat()})
+    assert FakeSMTP.sent[-1]["subject"] == "VALAC · aviso del Estudio"
+    FakeSMTP.reset()
 
 
 def test_resumes_after_image_failure_without_regenerating(tmp_path, clock):

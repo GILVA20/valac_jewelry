@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             logging.exception("El paquete diario falló")
             try:
-                services.wa.send_text(f"Falló el paquete del {day.isoformat()}: {type(exc).__name__}: {str(exc)[:300]}")
+                services.wa.notify(f"Falló el paquete del {day.isoformat()}: {type(exc).__name__}: {str(exc)[:300]}")
             except Exception:
                 logging.exception("Tampoco pude avisar por WhatsApp (¿ventana de 24 h cerrada?)")
             return 1

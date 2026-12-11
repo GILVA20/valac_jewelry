@@ -70,7 +70,7 @@ def build_services(
         llm=llm or build_provider(cfg),
         storage=Storage(cfg, http=http),
         wa=wa,
-        jobs=JobRunner(repo, notify=wa.send_text, sync=sync_jobs),
+        jobs=JobRunner(repo, notify=wa.notify, sync=sync_jobs),
         catalog=catalog,
         http=http,
     )

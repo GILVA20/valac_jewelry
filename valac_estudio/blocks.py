@@ -91,10 +91,11 @@ def package_blocks(package: PackageRec, cfg: Config, dm_times: str | None = None
             str(story.get("text") or ""),
         ))
     if pkg.get("whatsapp_message"):
-        blocks.append(Block("copy", "WhatsApp del día · cambia [Nombre] antes de enviar", pkg["whatsapp_message"]))
+        blocks.append(Block("copy", "WhatsApp del día · cambia [Nombre] antes de enviar", pkg["whatsapp_message"],
+                            meta={"share": True}))
     if pkg.get("dm_reply"):
         blocks.append(Block("copy", f"Respuesta guardada para DMs con {keyword} · revisa DMs a las "
-                                    f"{dm_times or cfg.dm_check_times}", pkg["dm_reply"]))
+                                    f"{dm_times or cfg.dm_check_times}", pkg["dm_reply"], meta={"share": True}))
     blocks.append(Block("copy", "Cuando tengas números: copia, llena y mándamelo", RESULTS_LINE))
     blocks.append(Block("note", "Por qué ganó",
                         f"{pkg.get('why_line') or winner.get('why_won') or ''}\nRevisa en 48 h: {winner.get('metric_48h') or '-'}"))

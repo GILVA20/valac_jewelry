@@ -2,14 +2,20 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html
 import logging
 import re
+import smtplib
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from typing import Any
+from urllib.parse import quote
 
 import requests
 
-from .blocks import package_blocks
+from .blocks import Block, package_blocks
 from .config import Config
 from .pipeline import date_es
 from .repo import PackageRec, utcnow
@@ -95,6 +101,17 @@ def package_to_messages(package: PackageRec, cfg: Config, dm_times: str | None =
     return messages
 
 
+def wa_link(text: str, phone: str | None = None) -> str:
+    """Link click-to-chat (como la app de cobranza): abre WhatsApp con el texto listo para enviar.
+
+    Sin teléfono, WhatsApp deja elegir el contacto. Un número de 10 dígitos se asume de México (52).
+    """
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) == 10:
+        digits = "52" + digits
+    return f"https://wa.me/{digits}?text={quote(text, safe='')}"
+
+
 def verify_signature(raw_body: bytes, header: str | None, app_secret: str) -> bool:
     if not app_secret or not header or not header.startswith("sha256="):
         return False
@@ -155,9 +172,94 @@ class SimulatedTransport:
         return {"simulated": True}
 
 
+class EmailTransport:
+    """Autocorreo (mismo SMTP que cobranza) + bandeja del admin. Sin ventana de 24 h.
+
+    - El paquete del día llega en UN correo, con botones wa.me para lo que se manda por WhatsApp.
+    - Las respuestas a comandos (que se escriben en el chat del admin) solo quedan en la bandeja.
+    - Los avisos (fallas del cron) sí llegan por correo.
+    """
+
+    requires_template = False
+
+    def __init__(self, cfg: Config, repo: Any, smtp_factory: Callable[..., Any] | None = None) -> None:
+        self.cfg = cfg
+        self.repo = repo
+        self.smtp_factory = smtp_factory
+
+    def send(self, body: dict[str, Any]) -> dict[str, Any]:
+        self.repo.add_outbox("out", body)
+        return {"outbox": True}
+
+    def send_package(self, package: PackageRec, blocks: list[Block], bodies: list[dict[str, Any]]) -> None:
+        for body in bodies:
+            self.repo.add_outbox("out", body)
+        subject = f"Tu paquete VALAC · {date_es(package.date)} · {package.keyword or ''}".strip(" ·")
+        self.email(subject, render_package_email(package, blocks, self.cfg), _plain(blocks))
+
+    def notify(self, text: str) -> None:
+        self.repo.add_outbox("out", {"type": "text", "text": {"body": text}})
+        self.email("VALAC · aviso del Estudio", f"<p>{html.escape(text)}</p>"
+                   f'<p><a href="{self.cfg.panel_url}">Abrir el panel</a></p>', text)
+
+    def email(self, subject: str, html_body: str, text_body: str) -> None:
+        cfg = self.cfg
+        if not (cfg.mail_server and cfg.mail_sender and cfg.email_to):
+            raise WhatsAppError("Faltan MAIL_SERVER, MAIL_SENDER o ESTUDIO_EMAIL_TO para el autocorreo")
+        msg = MIMEMultipart("alternative")
+        msg["Subject"], msg["From"], msg["To"] = subject, cfg.mail_sender, cfg.email_to
+        msg.attach(MIMEText(text_body, "plain", "utf-8"))
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
+        factory = self.smtp_factory or (smtplib.SMTP_SSL if cfg.mail_port == 465 else smtplib.SMTP)
+        with factory(cfg.mail_server, cfg.mail_port, timeout=30) as server:
+            if cfg.mail_port != 465 and cfg.mail_use_tls:
+                server.starttls()
+            if cfg.mail_password:
+                server.login(cfg.mail_sender, cfg.mail_password)
+            server.sendmail(cfg.mail_sender, [cfg.email_to], msg.as_string())
+
+
+def _plain(blocks: list[Block]) -> str:
+    parts = []
+    for b in blocks:
+        parts.append(b.label + (f"\n{b.url}" if b.url else "") + (f"\n{b.text}" if b.text else ""))
+    return "\n\n".join(parts)
+
+
+def render_package_email(package: PackageRec, blocks: list[Block], cfg: Config) -> str:
+    """HTML simple y compatible con Gmail: cada texto en su caja; WhatsApp del día y DMs con botón wa.me."""
+    esc = html.escape
+    panel = f"{cfg.panel_url}/p/{package.date.isoformat()}"
+    rows = [
+        '<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f1830">',
+        f'<p><a href="{esc(panel)}" style="background:#8f6c35;color:#fff;padding:10px 16px;border-radius:8px;'
+        'text-decoration:none">Abrir en el panel (botones Copiar)</a></p>',
+    ]
+    for b in blocks:
+        title = f'<p style="font-weight:bold;margin:18px 0 6px">{esc(b.label)}</p>'
+        if b.kind == "image" and b.url:
+            media = (f'<p><a href="{esc(b.url)}">Ver video</a></p>' if b.media == "video"
+                     else f'<img src="{esc(b.url)}" alt="{esc(b.label)}" style="max-width:100%;border-radius:8px">')
+            warn = f'<p style="color:#9b1c1c">⚠ {esc(b.warning)}</p>' if b.warning else ""
+            rows.append(title + media + f'<p><a href="{esc(b.url)}">Descargar</a></p>' + warn)
+        elif b.kind == "copy":
+            share = (f'<p><a href="{esc(wa_link(b.text))}" style="background:#25d366;color:#fff;padding:8px 14px;'
+                     'border-radius:8px;text-decoration:none">Enviar por WhatsApp</a></p>') if b.meta.get("share") else ""
+            rows.append(title + '<pre style="white-space:pre-wrap;font-family:Arial,sans-serif;background:#f4efe6;'
+                        f'padding:12px;border-radius:8px">{esc(b.text)}</pre>' + share)
+        else:
+            size = "20px" if b.kind == "header" else "14px"
+            rows.append(f'<p style="font-weight:bold;font-size:{size};margin:18px 0 6px">{esc(b.label)}</p>'
+                        f'<pre style="white-space:pre-wrap;font-family:Arial,sans-serif">{esc(b.text)}</pre>')
+    rows.append("</div>")
+    return "\n".join(rows)
+
+
 def build_transport(cfg: Config, repo: Any, http: Any) -> Any:
     if cfg.whatsapp_mode == "simulado":
         return SimulatedTransport(repo)
+    if cfg.whatsapp_mode == "correo":
+        return EmailTransport(cfg, repo)
     if cfg.whatsapp_mode == "dry_run":
         return DryRunTransport()
     return CloudTransport(cfg, http)
@@ -183,9 +285,28 @@ class WhatsApp:
         return {"Authorization": f"Bearer {self.cfg.whatsapp_token}"}
 
     def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
-        body = {"messaging_product": "whatsapp", "to": normalize_number(self.cfg.gil_whatsapp), **payload}
+        body = self._body(payload)
         self.sent.append(body)
         return self.transport.send(body)
+
+    def _body(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return {"messaging_product": "whatsapp", "to": normalize_number(self.cfg.gil_whatsapp), **payload}
+
+    def notify(self, text: str) -> None:
+        """Avisos para Gil (fallas del cron/jobs): por el canal que sí le llega aunque no esté en el admin."""
+        if hasattr(self.transport, "notify"):
+            self.sent.append(self._body({"type": "text", "text": {"body": text}}))
+            self.transport.notify(text)
+        else:
+            self.send_text(text)
+
+    def deliver_package(self, package: PackageRec, messages: list[dict[str, str]], blocks: list[Block]) -> None:
+        if hasattr(self.transport, "send_package"):
+            bodies = [self._body(_payload(m)) for m in messages]
+            self.sent.extend(bodies)
+            self.transport.send_package(package, blocks, bodies)
+        else:
+            self.send_messages(messages)
 
     def send_text(self, body: str) -> None:
         for chunk in split_text(body):
@@ -209,12 +330,7 @@ class WhatsApp:
 
     def send_messages(self, messages: list[dict[str, str]]) -> None:
         for message in messages:
-            if message["type"] == "text":
-                self.send_text(message["body"])
-            elif message["type"] == "video":
-                self.send_video(message["url"], message.get("caption", ""))
-            else:
-                self.send_image(message["url"], message.get("caption", ""))
+            self._post(_payload(message))
 
     def download_media(self, media_id: str) -> tuple[bytes, str]:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", media_id or ""):
@@ -230,6 +346,14 @@ class WhatsApp:
         if file.status_code >= 300:
             raise WhatsAppError(f"No pude descargar el media {media_id}: {file.status_code}")
         return file.content, info.get("mime_type") or file.headers.get("Content-Type", "")
+
+
+def _payload(message: dict[str, str]) -> dict[str, Any]:
+    """Mensaje de package_to_messages (textos ya partidos a 4000) → payload de la Graph API."""
+    if message["type"] == "text":
+        return {"type": "text", "text": {"body": message["body"], "preview_url": False}}
+    kind = "video" if message["type"] == "video" else "image"
+    return {"type": kind, kind: {"link": message["url"], "caption": message.get("caption", "")[:MAX_CAPTION]}}
 
 
 def _preview(payload: dict[str, Any]) -> str:
@@ -257,7 +381,9 @@ def window_open(repo: Any, now: datetime | None = None) -> bool:
 
 def send_package(services: Any, package: PackageRec) -> None:
     repo = services.repo
-    services.wa.send_messages(package_to_messages(package, services.cfg, repo.get_setting(DM_TIMES_KEY)))
+    dm_times = repo.get_setting(DM_TIMES_KEY)
+    services.wa.deliver_package(package, package_to_messages(package, services.cfg, dm_times),
+                                package_blocks(package, services.cfg, dm_times))
     stored = repo.get_package(package.date)
     if stored is not None:
         stored.status = "delivered"

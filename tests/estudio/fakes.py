@@ -339,6 +339,49 @@ class FakeSupabase:
                     raise _api_error("23505", f"duplicate key value violates unique constraint {table.name}{keys}")
 
 
+# ---------------------------------------------------------------- SMTP
+
+
+class FakeSMTP:
+    """Registra conexiones y correos; `fail` simula al servidor rechazando el login."""
+
+    sent: list[dict[str, Any]] = []
+    connections: list[dict[str, Any]] = []
+    fail: Exception | None = None
+
+    def __init__(self, host: str, port: int, timeout: Any = None) -> None:
+        self.conn = {"host": host, "port": port, "starttls": False, "login": None}
+        FakeSMTP.connections.append(self.conn)
+
+    def __enter__(self) -> FakeSMTP:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        return None
+
+    def starttls(self) -> None:
+        self.conn["starttls"] = True
+
+    def login(self, user: str, password: str) -> None:
+        if FakeSMTP.fail is not None:
+            raise FakeSMTP.fail
+        self.conn["login"] = user
+
+    def sendmail(self, sender: str, recipients: list[str], raw: str) -> None:
+        import email
+        from email.header import decode_header, make_header
+
+        msg = email.message_from_string(raw)
+        parts = {p.get_content_type(): p.get_payload(decode=True).decode("utf-8") for p in msg.walk()
+                 if p.get_content_maintype() == "text"}
+        FakeSMTP.sent.append({"from": sender, "to": recipients, "subject": str(make_header(decode_header(msg["Subject"]))),
+                              "html": parts.get("text/html", ""), "text": parts.get("text/plain", "")})
+
+    @classmethod
+    def reset(cls) -> None:
+        cls.sent, cls.connections, cls.fail = [], [], None
+
+
 # ---------------------------------------------------------------- HTTP
 
 

@@ -190,28 +190,53 @@ class _Query:
         return SimpleNamespace(data=self.db._execute(self))
 
 
-class _Schema:
-    def __init__(self, db: FakeSupabase, schema: str) -> None:
-        self.db = db
-        self.schema = schema
-
-    def table(self, name: str) -> _Query:
-        return _Query(self.db, f"{self.schema}.{name}")
-
-
 class FakeSupabase:
-    def __init__(self, definitions: dict[str, TableDef] | None = None) -> None:
-        self.defs = definitions if definitions is not None else parse_migration()
-        self.rows: dict[str, list[dict[str, Any]]] = {}
-        self.calls: list[tuple[str, str]] = []
-        self.fail_next: Exception | None = None
-        self._identity = itertools.count(1)
+    """Un 'cliente' sobre una base compartida. Como supabase-py, `schema(x)` cambia el schema del cliente para
+    todas las consultas siguientes; `view(schema)` crea otro cliente (ClientOptions(schema=...)) sobre la misma
+    base, que es como el Estudio separa `estudio` y `public`.
+    """
 
-    def schema(self, name: str) -> _Schema:
-        return _Schema(self, name)
+    def __init__(self, definitions: dict[str, TableDef] | None = None, schema: str = "public",
+                 _shared: dict[str, Any] | None = None) -> None:
+        self._shared = _shared or {
+            "defs": definitions if definitions is not None else parse_migration(),
+            "rows": {}, "calls": [], "fail": [None], "identity": itertools.count(1),
+        }
+        self.current_schema = schema
+
+    @property
+    def defs(self) -> dict[str, TableDef]:
+        return self._shared["defs"]
+
+    @property
+    def rows(self) -> dict[str, list[dict[str, Any]]]:
+        return self._shared["rows"]
+
+    @property
+    def calls(self) -> list[tuple[str, str]]:
+        return self._shared["calls"]
+
+    @property
+    def fail_next(self) -> Exception | None:
+        return self._shared["fail"][0]
+
+    @fail_next.setter
+    def fail_next(self, error: Exception | None) -> None:
+        self._shared["fail"][0] = error
+
+    @property
+    def _identity(self) -> Any:
+        return self._shared["identity"]
+
+    def view(self, schema: str) -> FakeSupabase:
+        return FakeSupabase(schema=schema, _shared=self._shared)
+
+    def schema(self, name: str) -> FakeSupabase:
+        self.current_schema = name  # efecto colateral real de supabase-py
+        return self
 
     def table(self, name: str) -> _Query:
-        return _Query(self, f"public.{name}")
+        return _Query(self, f"{self.current_schema}.{name}")
 
     def seed(self, table: str, rows: list[dict[str, Any]], schema: str = "public") -> None:
         self.rows.setdefault(f"{schema}.{table}", []).extend(copy.deepcopy(rows))

@@ -69,8 +69,8 @@ def _world(tmp_path, mode: str, **extra_env):
     for p in PRODUCTS:
         http.photos[p["imagen"]] = (200, _png(4, 4, (180, 150, 90)))
     llm = FakeProvider()
-    services = build_services(cfg, repo=SupabaseRepo(db), catalog=SupabaseCatalog(db), llm=llm, http=http,
-                              sync_jobs=True)
+    services = build_services(cfg, repo=SupabaseRepo(db.view("estudio")), catalog=SupabaseCatalog(db.view("public")),
+                              llm=llm, http=http, sync_jobs=True)
     return services, db, http, llm
 
 

@@ -89,3 +89,13 @@ def test_injected_failure_is_raised_once(db):
     db.fail_next = APIError({"code": "57014", "message": "timeout"})
     assert _err(lambda: db.schema("estudio").table("settings").select("*").execute()) == "57014"
     assert db.schema("estudio").table("settings").select("*").execute().data == []
+
+
+def test_schema_is_sticky_like_supabase_py(db):
+    """Regresión: supabase-py cambia el schema del cliente; compartir un cliente entre schemas rompe consultas."""
+    db.seed("products", [{"id": 1, "nombre": "Aurea"}])
+    assert db.table("products").select("*").execute().data
+    db.schema("estudio").table("settings").select("*").execute()
+    assert _err(lambda: db.table("products").select("*").execute()) == "42P01"  # ahora apunta a estudio.products
+    public = db.view("public")
+    assert public.table("products").select("*").execute().data  # cliente propio: no le afecta

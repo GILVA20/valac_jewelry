@@ -279,27 +279,47 @@ def test_gemini_requires_api_key():
 
 
 @pytest.mark.unit
-def test_build_services_production_uses_service_role_client(tmp_path, monkeypatch):
+def test_build_services_production_uses_one_client_per_schema(tmp_path, monkeypatch):
     from valac_estudio.catalog import SupabaseCatalog
     from valac_estudio.repo import SupabaseRepo
 
     from .fakes import FakeSupabase
 
-    seen = {}
+    base = FakeSupabase()
+    base.seed("products", [{"id": 1, "nombre": "Solitario Aurea", "imagen": "https://cdn/a.webp", "destacado": True}])
+    created = []
 
-    def fake_client(url, key):
-        seen["args"] = (url, key)
-        return FakeSupabase()
+    def fake_client(url, key, schema):
+        created.append((url, key, schema))
+        return base.view(schema)
 
-    monkeypatch.setattr("valac_imports.integrations.supabase_client._client", fake_client)
+    monkeypatch.setattr("valac_estudio.services._client", fake_client)
     cfg = Config.from_env(make_env(tmp_path, ESTUDIO_DEMO="0", SUPABASE_URL="https://p.supabase.co",
                                    SUPABASE_SERVICE_ROLE_KEY="srk", WHATSAPP_MODE="simulado"))
     services = build_services(cfg, llm=FakeProvider())
-    assert seen["args"] == ("https://p.supabase.co", "srk")
+    assert created == [("https://p.supabase.co", "srk", "estudio"), ("https://p.supabase.co", "srk", "public")]
     assert isinstance(services.repo, SupabaseRepo) and isinstance(services.catalog, SupabaseCatalog)
     assert type(services.wa.transport).__name__ == "SimulatedTransport"
+    # Uso intercalado (como pasa en el web con hilos): ninguno le cambia el schema al otro.
+    services.repo.set_setting("k", "v")
+    assert [p.nombre for p in services.catalog.products()] == ["Solitario Aurea"]
+    assert services.repo.get_setting("k") == "v"
     with pytest.raises(ConfigError, match="SUPABASE_SERVICE_ROLE_KEY"):
         build_services(Config.from_env(make_env(tmp_path, ESTUDIO_DEMO="0")), llm=FakeProvider())
+
+
+@pytest.mark.unit
+def test_service_clients_are_cached_per_schema(monkeypatch):
+    from valac_estudio import services as svc
+
+    svc._client.cache_clear()
+    made = []
+    monkeypatch.setattr("supabase.create_client", lambda url, key, options=None: made.append(options.schema) or object())
+    a = svc._client("https://p.supabase.co", "k", "estudio")
+    assert svc._client("https://p.supabase.co", "k", "estudio") is a
+    assert svc._client("https://p.supabase.co", "k", "public") is not a
+    assert made == ["estudio", "public"]
+    svc._client.cache_clear()
 
 
 @pytest.mark.unit

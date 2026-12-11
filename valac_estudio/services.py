@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 import requests
@@ -33,16 +34,26 @@ class Services:
         return load_knowledge(self.cfg.knowledge_dir, self.repo.get_setting(RUTA_SETTING_KEY))
 
 
-def service_client(cfg: Config) -> Any:
+@lru_cache(maxsize=4)
+def _client(url: str, key: str, schema: str) -> Any:
+    from supabase import ClientOptions, create_client
+
+    return create_client(url, key, options=ClientOptions(schema=schema))
+
+
+def service_clients(cfg: Config) -> tuple[Any, Any]:
+    """(cliente del schema `estudio`, cliente de `public` para el catálogo), propios del Estudio.
+
+    `client.schema(x)` de supabase-py cambia el schema del cliente para todas las consultas siguientes; por eso
+    no se comparte el cliente cacheado de valac_imports ni se mezclan schemas en un mismo cliente.
+    """
     if not cfg.has_supabase:
         raise ConfigError("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY (o usa ESTUDIO_DEMO=1)")
-    from valac_imports.integrations.supabase_client import (
-        _client,
-        configure_transport_logging,
-    )
+    from valac_imports.integrations.supabase_client import configure_transport_logging
 
     configure_transport_logging()
-    return _client(cfg.supabase_url, cfg.supabase_service_role_key)
+    url, key = cfg.supabase_url, cfg.supabase_service_role_key
+    return _client(url, key, "estudio"), _client(url, key, "public")
 
 
 def build_services(
@@ -60,9 +71,9 @@ def build_services(
             repo = repo or MemoryRepo()
             catalog = catalog or StaticCatalog()
         else:
-            client = service_client(cfg)
-            repo = repo or SupabaseRepo(client)
-            catalog = catalog or SupabaseCatalog(client)
+            data_client, public_client = service_clients(cfg)
+            repo = repo or SupabaseRepo(data_client)
+            catalog = catalog or SupabaseCatalog(public_client)
     wa = WhatsApp(cfg, http=http, transport=build_transport(cfg, repo, http))
     return Services(
         cfg=cfg,

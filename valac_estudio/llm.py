@@ -26,6 +26,10 @@ class QuotaError(LLMError):
     pass
 
 
+class BillingError(QuotaError):
+    """Sin saldo/facturación en Google AI Studio: no se arregla esperando, no se reintenta."""
+
+
 def embed_context(data: dict[str, Any]) -> str:
     return f"{CONTEXT_START}\n{json.dumps(data, ensure_ascii=False, indent=1, default=str)}\n{CONTEXT_END}"
 
@@ -114,6 +118,11 @@ class GeminiProvider(Provider):
             try:
                 return self.client.models.generate_content(**kwargs)
             except Exception as exc:
+                if _is_billing_error(exc):
+                    raise BillingError(
+                        f"Gemini sin saldo (402) en {kwargs.get('model')}: los créditos prepagados del proyecto se "
+                        "agotaron. Recarga en Google AI Studio → https://ai.studio/projects (Billing)."
+                    ) from exc
                 if not _is_quota_error(exc):
                     raise
                 if attempt == 3:
@@ -198,6 +207,12 @@ class GeminiProvider(Provider):
             contents=[self.types.Part.from_bytes(data=data, mime_type=mime), DESCRIBE_PROMPT],
         )
         return (response.text or "").strip()
+
+
+def _is_billing_error(exc: Exception) -> bool:
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    text = str(exc).lower()
+    return code == 402 or "prepayment credits" in text or ("billing" in text and "exhausted" in text)
 
 
 def _is_quota_error(exc: Exception) -> bool:

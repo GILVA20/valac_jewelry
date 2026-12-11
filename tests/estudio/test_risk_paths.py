@@ -275,6 +275,32 @@ def test_gemini_requires_api_key():
         GeminiProvider(cfg)
 
 
+class _GenaiClientError(Exception):
+    """Forma de google.genai.errors.ClientError: code + mensaje con el JSON de Google."""
+
+    def __init__(self, code, message):
+        super().__init__(f"{code} RESOURCE_EXHAUSTED. {{'error': {{'code': {code}, 'message': '{message}'}}}}")
+        self.code = code
+
+
+@pytest.mark.unit
+def test_gemini_without_credits_fails_fast_with_actionable_message():
+    """Regresión de la prueba real del 10 dic: 402 'prepayment credits are depleted' no es un 429 pasajero."""
+    from valac_estudio.llm import BillingError
+
+    provider, models = _gemini([_GenaiClientError(402, "Your prepayment credits are depleted.")])
+    with pytest.raises(BillingError, match="Recarga en Google AI Studio"):
+        provider.generate_json("s", "u", "weekly")
+    assert len(models.calls) == 1  # sin reintentos ni esperas
+
+
+@pytest.mark.unit
+def test_rate_limit_429_is_still_retried():
+    provider, models = _gemini([_GenaiClientError(429, "Resource has been exhausted (e.g. check quota)."),
+                                SimpleNamespace(text='{"ok": 1}')])
+    assert provider.generate_json("s", "u", "weekly") == {"ok": 1} and len(models.calls) == 2
+
+
 # ------------------------------------------------------------------ servicios y CLI
 
 

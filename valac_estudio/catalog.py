@@ -40,7 +40,7 @@ class Product:
 
 
 class Catalog(Protocol):
-    def products(self) -> list[Product]: ...
+    def products(self, limit: int | None = MAX_PRODUCTS, ids: list[int] | None = None) -> list[Product]: ...
 
 
 def _valid_url(value: Any) -> bool:
@@ -51,12 +51,17 @@ class SupabaseCatalog:
     def __init__(self, client: Any) -> None:
         self.client = client
 
-    def products(self) -> list[Product]:
-        rows = (
-            self.client.table("products")
-            .select("id,nombre,descripcion,tipo_producto,genero,tipo_oro,imagen,destacado,stock_total")
-            .order("destacado", desc=True).order("id", desc=True).limit(MAX_PRODUCTS).execute().data
-        ) or []
+    def products(self, limit: int | None = MAX_PRODUCTS, ids: list[int] | None = None) -> list[Product]:
+        query = (self.client.table("products")
+                 .select("id,nombre,descripcion,tipo_producto,genero,tipo_oro,imagen,destacado,stock_total"))
+        if ids is not None:
+            if not ids:
+                return []
+            query = query.in_("id", [int(i) for i in ids])
+        query = query.order("destacado", desc=True).order("id", desc=True)
+        if limit is not None:
+            query = query.limit(limit)
+        rows = query.execute().data or []
         ids = [r["id"] for r in rows]
         gallery: dict[int, list[str]] = {}
         if ids:
@@ -83,8 +88,9 @@ class StaticCatalog:
     def __init__(self, products: list[Product] | None = None) -> None:
         self._products = products or []
 
-    def products(self) -> list[Product]:
-        return list(self._products)
+    def products(self, limit: int | None = MAX_PRODUCTS, ids: list[int] | None = None) -> list[Product]:
+        items = [p for p in self._products if ids is None or p.id in ids]
+        return items[:limit] if limit is not None else items
 
 
 def ensure_notes(services: Any, products: list[Product], limit: int = NOTES_PER_RUN) -> None:

@@ -9,17 +9,31 @@
 
 <div class="mb-6">
   <button id="run-btn" data-date="{{ day.isoformat() }}"
-          class="w-full rounded-xl bg-oro text-hueso py-4 text-lg font-semibold shadow">
-    {% if package %}Volver a enviar a WhatsApp{% else %}Ejecutar ahora{% endif %}
+          class="w-full rounded-xl bg-oro text-hueso py-4 text-lg font-semibold shadow disabled:opacity-60">
+    {% if package %}Volver a enviar{% else %}Ejecutar ahora{% endif %}
   </button>
   {% if package %}
   <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" id="run-force"> Rehacer desde cero (nueva curaduría)</label>
   {% endif %}
-  <p id="run-status" class="mt-2 text-sm text-center"></p>
+  <section id="job-card" class="hidden mt-4 rounded-xl bg-white border border-noche/10 shadow-sm p-4">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="job-title" class="font-semibold"></h2>
+      <span id="job-time" class="text-xs tabular-nums text-noche/60"></span>
+    </div>
+    <p id="job-hint" class="mt-1 text-xs text-noche/60"></p>
+    <details id="job-details" class="mt-3" open>
+      <summary class="text-xs text-noche/60 cursor-pointer">Pasos</summary>
+      <ol id="job-steps" class="mt-2 space-y-2"></ol>
+    </details>
+    <div id="job-error" class="hidden mt-3 rounded-lg bg-red-50 text-red-900 p-3 text-sm">
+      <p id="job-error-text"></p>
+      <button id="retry-btn" class="mt-2 rounded-lg bg-noche text-hueso px-4 py-2 text-sm">Reintentar (sigue donde se quedó)</button>
+    </div>
+  </section>
 </div>
 
 {% if not package %}
-  <p class="text-center text-noche/70">No hay paquete para este día.</p>
+  <p id="no-package" class="text-center text-noche/70">No hay paquete para este día.</p>
 {% else %}
   <div class="mb-4">
     <div class="h-2 rounded-full bg-noche/10"><div id="progress" class="h-2 rounded-full bg-oro" style="width:0%"></div></div>
@@ -86,25 +100,134 @@
   refresh();
 
   const runBtn = document.getElementById('run-btn');
-  const status = document.getElementById('run-status');
-  runBtn.addEventListener('click', async () => {
-    runBtn.disabled = true; status.innerText = 'Iniciando…';
+  const card = document.getElementById('job-card');
+  const HAS_PACKAGE = {{ 'true' if package else 'false' }};
+  const ICONS = { done: '✓', running: '⟳', warning: '⚠', error: '✕', skipped: '–' };
+  const COLORS = { done: 'text-green-700', running: 'text-oro animate-pulse', warning: 'text-amber-700',
+                   error: 'text-red-700', skipped: 'text-noche/40' };
+  let elapsed = 0, ticker = null, polling = false;
+
+  function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function stepSeconds(st) {
+    if (!st.started_at) return null;
+    const end = st.finished_at ? new Date(st.finished_at) : new Date();
+    return (end - new Date(st.started_at)) / 1000;
+  }
+
+  function render(job) {
+    card.classList.remove('hidden');
+    const steps = job.progress || [];
+    const current = [...steps].reverse().find(s => s.status === 'running');
+    const failed = steps.find(s => s.status === 'error');
+    const title = document.getElementById('job-title');
+    const hint = document.getElementById('job-hint');
+    if (job.status === 'queued') { title.textContent = '⏳ En cola…'; hint.textContent = 'Empieza en unos segundos.'; }
+    else if (job.status === 'running') {
+      title.textContent = '⟳ ' + (current ? current.label : (job.message || 'Trabajando…'));
+      hint.textContent = 'Puedes cerrar esta página; el proceso sigue y al volver verás el avance. Normalmente tarda 5–8 min.';
+    } else if (job.status === 'done') { title.textContent = '✓ Listo'; hint.textContent = job.message || ''; }
+    else { title.textContent = '✕ Se detuvo' + (failed ? ' en: ' + failed.label : ''); hint.textContent = ''; }
+
+    const list = document.getElementById('job-steps');
+    list.replaceChildren();
+    if (!steps.length && job.status === 'running' && job.message) {
+      steps.push({ label: job.message, status: 'running', detail: '' });
+    }
+    for (const st of steps) {
+      const li = document.createElement('li');
+      li.className = 'flex gap-2 text-sm';
+      const icon = document.createElement('span');
+      icon.className = 'w-4 shrink-0 font-bold ' + (COLORS[st.status] || '');
+      icon.textContent = ICONS[st.status] || '•';
+      const body = document.createElement('div');
+      body.className = 'flex-1 min-w-0';
+      const head = document.createElement('div');
+      head.className = 'flex justify-between gap-2';
+      const label = document.createElement('span');
+      label.className = st.status === 'running' ? 'font-semibold' : '';
+      label.textContent = st.label;
+      const secs = stepSeconds(st);
+      const time = document.createElement('span');
+      time.className = 'text-xs tabular-nums text-noche/50 shrink-0';
+      time.textContent = secs !== null && st.status !== 'skipped' ? fmt(secs) : '';
+      head.append(label, time);
+      body.append(head);
+      if (st.detail) {
+        const detail = document.createElement('p');
+        detail.className = 'text-xs text-noche/70 break-words';
+        detail.textContent = st.detail;
+        body.append(detail);
+      }
+      li.append(icon, body);
+      list.append(li);
+    }
+
+    const errorBox = document.getElementById('job-error');
+    if (job.status === 'error') {
+      errorBox.classList.remove('hidden');
+      document.getElementById('job-error-text').textContent = job.message;
+    } else { errorBox.classList.add('hidden'); }
+
+    if (job.status === 'done') document.getElementById('job-details').open = false;
+    elapsed = job.elapsed || 0;
+    document.getElementById('job-time').textContent = fmt(elapsed);
+    const active = job.status === 'queued' || job.status === 'running';
+    runBtn.disabled = active;
+    clearInterval(ticker);
+    if (active) ticker = setInterval(() => { elapsed += 1; document.getElementById('job-time').textContent = fmt(elapsed); }, 1000);
+    return { active, textReady: steps.some(s => s.key === 'guardado' && s.status === 'done') };
+  }
+
+  async function poll(jobId) {
+    if (polling) return;
+    polling = true;
+    while (true) {
+      let job;
+      try {
+        const r = await fetch('{{ url_for("estudio.index") }}job/' + jobId);
+        if (!r.ok) throw new Error(r.status);
+        job = await r.json();
+      } catch (e) { await new Promise(ok => setTimeout(ok, 5000)); continue; }
+      const state = render(job);
+      // El texto del paquete se guarda antes que las imágenes: se muestra en cuanto existe.
+      if (!HAS_PACKAGE && state.textReady && !sessionStorage.getItem('reloaded-' + jobId)) {
+        sessionStorage.setItem('reloaded-' + jobId, '1'); location.reload(); return;
+      }
+      if (job.status === 'done') {
+        if (!sessionStorage.getItem('done-' + jobId)) { sessionStorage.setItem('done-' + jobId, '1'); setTimeout(() => location.reload(), 1500); }
+        break;
+      }
+      if (!state.active) break;
+      await new Promise(ok => setTimeout(ok, 3000));
+    }
+    polling = false;
+  }
+
+  async function start(force) {
+    runBtn.disabled = true;
+    render({ status: 'queued', progress: [], elapsed: 0 });
     const body = new FormData();
     body.append('date', runBtn.dataset.date);
-    const force = document.getElementById('run-force');
-    if (force && force.checked) body.append('force', '1');
+    if (force) body.append('force', '1');
     const res = await fetch('{{ url_for("estudio.run") }}', { method: 'POST', body, headers: { 'X-CSRF-Token': CSRF } });
-    if (!res.ok) { status.innerText = 'No se pudo iniciar (' + res.status + ')'; runBtn.disabled = false; return; }
+    if (!res.ok) {
+      render({ status: 'error', progress: [], elapsed: 0, message: 'No se pudo iniciar (' + res.status + '). Recarga la página e intenta de nuevo.' });
+      runBtn.disabled = false; return;
+    }
     const { job_id } = await res.json();
-    const poll = async () => {
-      const r = await fetch('{{ url_for("estudio.index") }}job/' + job_id);
-      const job = await r.json();
-      status.innerText = { queued: 'En cola…', running: 'Trabajando… (tarda unos minutos)', done: 'Listo: ' + job.message, error: 'Error: ' + job.message }[job.status];
-      if (job.status === 'done') { setTimeout(() => location.reload(), 1200); }
-      else if (job.status === 'error') { runBtn.disabled = false; }
-      else { setTimeout(poll, 3000); }
-    };
-    poll();
-  });
+    poll(job_id);
+  }
+
+  runBtn.addEventListener('click', () => { const f = document.getElementById('run-force'); start(f && f.checked); });
+  document.getElementById('retry-btn').addEventListener('click', () => start(false));
+
+  const INITIAL_JOB = {{ job|tojson }};
+  if (INITIAL_JOB) {
+    const recent = !INITIAL_JOB.finished_at || (new Date() - new Date(INITIAL_JOB.finished_at)) < 30 * 60 * 1000;
+    if (INITIAL_JOB.status !== 'done' || recent) {
+      const state = render(INITIAL_JOB);
+      if (state.active) poll(INITIAL_JOB.id);
+    }
+  }
 </script>
 {% endblock %}

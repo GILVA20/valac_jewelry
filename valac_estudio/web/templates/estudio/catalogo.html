@@ -1,0 +1,65 @@
+{% extends "estudio/base.html" %}
+{% block title %}Catálogo · VALAC{% endblock %}
+{% block content %}
+<div class="flex items-end justify-between gap-3 mb-1">
+  <h1 class="font-serif text-3xl">Catálogo de la tienda</h1>
+  {% if supabase_url %}<a href="{{ supabase_url }}" target="_blank" rel="noopener" class="text-xs underline text-noche/70 shrink-0">Abrir en Supabase ↗</a>{% endif %}
+</div>
+<p class="text-xs mb-4 text-noche/70">Solo lectura. Descarga fotos con nombre de la pieza o márcalas para el próximo paquete.</p>
+
+<form method="get" class="rounded-xl bg-white border border-noche/10 p-3 space-y-2 text-sm">
+  <input name="q" value="{{ filters.q }}" placeholder="Buscar: Aurea, solitario, cadena…" class="w-full rounded-lg border border-noche/20 px-3 py-2">
+  <div class="flex flex-wrap gap-x-4 gap-y-2 items-center">
+    <select name="tipo" class="rounded-lg border border-noche/20 px-2 py-1">
+      <option value="">Todos los tipos</option>
+      {% for t in tipos %}<option value="{{ t }}" {% if t == filters.tipo %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+    <label class="flex items-center gap-1"><input type="checkbox" name="vitrina" value="1" {% if filters.vitrina %}checked{% endif %}> En vitrina</label>
+    <label class="flex items-center gap-1"><input type="checkbox" name="destacado" value="1" {% if filters.destacado %}checked{% endif %}> Destacados</label>
+    <label class="flex items-center gap-1"><input type="hidden" name="foto" value="0"><input type="checkbox" name="foto" value="1" {% if filters.foto %}checked{% endif %}> Con foto</label>
+    <button class="ml-auto rounded-lg bg-noche text-hueso px-4 py-1">Filtrar</button>
+  </div>
+</form>
+<p class="text-xs mt-2 mb-3 text-noche/60">{{ products|length }} de {{ total }} piezas{% if preferred %} · {{ preferred|length }} marcada(s) para el próximo paquete{% endif %}</p>
+
+<div class="space-y-4">
+{% for p in products %}
+  <article class="rounded-xl bg-white border {% if p.id in preferred %}border-oro{% else %}border-noche/10{% endif %} p-3">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h2 class="font-semibold">{{ p.nombre or ('Producto #' ~ p.id) }}</h2>
+        <p class="text-xs text-noche/70">
+          {{ p.tipo_producto or 'sin tipo' }}{% if p.tipo_oro %} · {{ p.tipo_oro }}{% endif %}
+          · {% if p.in_vitrina %}<span class="text-green-700">en vitrina</span>{% else %}sin stock{% endif %}
+          {% if p.destacado %} · destacado{% endif %} · {{ p.images|length }} foto(s)
+        </p>
+      </div>
+      <form method="post" action="{{ url_for('estudio.catalog_prefer', product_id=p.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <button class="rounded-lg px-3 py-1 text-xs {% if p.id in preferred %}bg-oro text-hueso{% else %}border border-noche/30{% endif %}">
+          {% if p.id in preferred %}★ Para el próximo paquete{% else %}☆ Usar en el próximo paquete{% endif %}
+        </button>
+      </form>
+    </div>
+    {% if p.images %}
+    <div class="mt-3 grid grid-cols-3 gap-2">
+      {% for url in p.images %}
+      <figure class="text-[11px]">
+        <a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" loading="lazy" alt="{{ p.nombre }} {{ loop.index }}" class="w-full aspect-square object-cover rounded-lg bg-hueso"></a>
+        <a href="{{ url_for('estudio.catalog_photo', product_id=p.id, index=loop.index0) }}" class="mt-1 block text-center rounded bg-noche text-hueso py-1">Descargar</a>
+        {% set note = notes.get((p.id, url)) %}
+        {% if note %}<figcaption class="mt-1 text-noche/60 line-clamp-3" title="{{ note }}">{{ note }}</figcaption>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
+    {% if p.images|length > 1 %}
+    <a href="{{ url_for('estudio.catalog_zip', product_id=p.id) }}" class="mt-3 block text-center rounded-lg border border-noche py-2 text-sm">Descargar las {{ p.images|length }} fotos (.zip)</a>
+    {% endif %}
+    {% endif %}
+  </article>
+{% else %}
+  <p class="text-center text-sm text-noche/60 pt-8">No hay piezas con esos filtros.</p>
+{% endfor %}
+</div>
+{% endblock %}

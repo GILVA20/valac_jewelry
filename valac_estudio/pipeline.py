@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import date, timedelta
 from typing import Any
 
-from . import prompts
+from . import progress, prompts
 from .catalog import catalog_context, ensure_notes
 from .knowledge import caption_formats, scene_bank
 from .lint import Linter, client_fields, fold, get_path, set_path
@@ -44,6 +45,20 @@ REAL_ONLY_FORMAT = "expediente"
 MAX_TEXT_CALLS = 4
 MIN_SCORE = 85
 MAX_GIL_MINUTES = 40
+PREFERRED_KEY = "catalogo_preferidos"
+
+
+def preferred_products(repo: Any) -> list[int]:
+    """Piezas que Gil marcó en el Catálogo con 'Usar en el próximo paquete'."""
+    try:
+        ids = json.loads(repo.get_setting(PREFERRED_KEY) or "[]")
+    except ValueError:
+        return []
+    return [int(i) for i in ids if isinstance(i, int) or str(i).isdigit()]
+
+
+def set_preferred_products(repo: Any, ids: list[int]) -> None:
+    repo.set_setting(PREFERRED_KEY, json.dumps(sorted(set(ids))) if ids else None)
 
 
 class PipelineError(RuntimeError):
@@ -120,11 +135,16 @@ def build_context(services: Any, knowledge: Any, day: date) -> dict[str, Any]:
               for a in repo.list_assets(30, unused_only=True)]
     try:
         products = services.catalog.products()
+        preferred_ids = preferred_products(repo)
+        missing = [i for i in preferred_ids if i not in {p.id for p in products}]
+        if missing:
+            products += services.catalog.products(ids=missing)
         ensure_notes(services, products)
         catalog = catalog_context(services, products)
     except Exception:
         log.exception("No pude leer el catálogo; sigo sin él")
-        catalog = []
+        catalog, preferred_ids = [], preferred_products(repo)
+    preferred = [p for p in catalog if p["product_id"] in preferred_ids]
     rules = anti_repetition(entries, day)
     return {
         "fecha": day.isoformat(),
@@ -144,6 +164,7 @@ def build_context(services: Any, knowledge: Any, day: date) -> dict[str, Any]:
         ],
         "material_real_sin_usar": unused,
         "catalogo": catalog,
+        "piezas_pedidas_por_gil": [{"product_id": p["product_id"], "nombre": p["nombre"]} for p in preferred],
         "banco_escenas": scene_bank(knowledge.copy),
         "restricciones": {
             **rules,
@@ -268,19 +289,29 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
     repo = services.repo
     existing = repo.get_package(day)
     if existing is not None and existing.status != "error" and not force:
+        progress.skip("texto", "Curaduría y copy", "ya estaban listos; sigo con lo que falta")
         return existing
+    progress.step("contexto", "Leyendo historial, resultados y catálogo")
     knowledge = services.knowledge()
     ctx = build_context(services, knowledge, day)
+    with_photo = sum(1 for p in ctx["catalogo"] if p.get("foto"))
+    progress.done("contexto", f"{len(ctx['historial_7_dias'])} días de historial · {len(ctx['resultados_14_dias'])} "
+                              f"resultados · {len(ctx['catalogo'])} piezas del catálogo ({with_photo} con foto)"
+                              + (f" · {len(ctx['piezas_pedidas_por_gil'])} pedidas por ti"
+                                 if ctx["piezas_pedidas_por_gil"] else ""))
 
     budget = TextBudget(services.llm)
     getattr(services.llm, "drain_notices", list)()  # avisos de una corrida anterior que falló a la mitad
     system = prompts.system_prompt(knowledge)
     warnings: list[str] = []
 
+    progress.step("curaduria", "Curaduría: 5 conceptos, jurado y red team", "la IA está pensando (1–3 min)")
     cur = budget.json(system, prompts.curation_user(ctx), "curation")
     errors, soft = validate_curation(cur, ctx)
     if errors:
         log.info("Curaduría %s rechazada: %s", day, errors)
+        progress.step("curaduria", "Curaduría: 5 conceptos, jurado y red team",
+                      "rehaciendo: " + "; ".join(errors)[:160])
         cur = budget.json(system, prompts.curation_retry_user(ctx, cur, errors), "curation")
         errors, soft = validate_curation(cur, ctx)
     warnings += soft
@@ -290,10 +321,15 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
             raise PipelineError("La curaduría no cumplió reglas no negociables: " + "; ".join(errors))
         warnings.append("Curaduría con reglas incumplidas, revisa: " + "; ".join(errors))
     winner = cur["winner"]
+    progress.done("curaduria", f"Ganó: {str(winner.get('concept', ''))[:180]} · {PILLARS.get(winner['pillar'])} · "
+                               f"{winner['final_score']}/100 · palabra clave {str(winner['keyword']).upper()}")
 
+    progress.step("paquete", "Escribiendo caption, stories, mensajes y briefs de imagen", "1–3 min")
     pkg = budget.json(system, prompts.package_user(ctx, winner), "package")
     errors, soft = validate_package(pkg, winner)
     if errors and budget.remaining > 0:
+        progress.step("paquete", "Escribiendo caption, stories, mensajes y briefs de imagen",
+                      "completando lo que faltó: " + "; ".join(errors)[:160])
         retry = prompts.package_user(ctx, winner) + "\n\nTu respuesta anterior tenía estos errores:\n- " + "\n- ".join(errors)
         pkg = budget.json(system, retry, "package")
         errors, soft = validate_package(pkg, winner)
@@ -302,12 +338,16 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
     warnings += soft
     if not ctx["es_domingo"]:
         pkg["weekly"] = None
+    progress.done("paquete")
 
+    progress.step("lint", "Revisando reglas de copy (precio, lista negra, exclamaciones, emojis)")
     linter = Linter(knowledge.copy)
     violations = linter.lint_fields(client_fields(pkg))
     attempts = 0
     while violations and attempts < 2 and budget.remaining > 0:
         attempts += 1
+        progress.step("lint", "Revisando reglas de copy (precio, lista negra, exclamaciones, emojis)",
+                      f"corrigiendo {len(violations)} problema(s), intento {attempts}")
         bad = sorted({v.field for v in violations})
         fields = {f: get_path(pkg, f) for f in bad}
         fixed = budget.json(system, prompts.correction_user(fields, [str(v) for v in violations]), "correction")
@@ -317,7 +357,11 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
         violations = linter.lint_fields(client_fields(pkg))
     if violations:
         warnings.append("Copy con reglas incumplidas, corrige antes de publicar: " + "; ".join(map(str, violations)))
-    warnings += getattr(services.llm, "drain_notices", list)()
+        progress.warn("lint", f"quedaron {len(violations)} problema(s); se marcan en el paquete")
+    else:
+        progress.done("lint", "sin problemas" if attempts == 0 else f"corregido en {attempts} intento(s)")
+    notices = getattr(services.llm, "drain_notices", list)()
+    warnings += notices
 
     if existing is not None:
         repo.release_assets(day)
@@ -339,4 +383,9 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
         score=winner["final_score"],
         warnings=list(dict.fromkeys(warnings)),
     )
-    return repo.save_package(record)
+    saved = repo.save_package(record)
+    if ctx["piezas_pedidas_por_gil"]:
+        repo.set_setting(PREFERRED_KEY, None)  # "usar en el próximo paquete" es de una sola vez
+    progress.step("guardado", "Texto listo y guardado", "ya puedes leerlo en el panel; siguen las imágenes")
+    progress.done("guardado")
+    return saved

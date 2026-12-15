@@ -63,7 +63,8 @@ def _login(client, user_id="1"):
 
 def test_panel_uses_store_login(client):
     for path in ("/admin/contenido/", "/admin/contenido/p/2026-12-10", "/admin/contenido/resultados",
-                 "/admin/contenido/material", "/admin/contenido/ruta", "/admin/contenido/historial"):
+                 "/admin/contenido/material", "/admin/contenido/ruta", "/admin/contenido/historial",
+                 "/admin/contenido/catalogo", "/admin/contenido/catalogo/7/foto/0", "/admin/contenido/catalogo/7/zip"):
         response = client.get(path)
         assert response.status_code == 302 and "/login" in response.headers["Location"]
 
@@ -173,3 +174,99 @@ def test_webhook_material(client, services, monkeypatch):
          "image": {"id": "123", "mime_type": "image/jpeg", "caption": "Material: Aurea en mano de clienta"}}]}}]}]}
     _signed(client, image)
     assert services.wa.sent[-1]["text"]["body"].startswith("Material #1 guardado")
+
+
+# ------------------------------------------------------------------ progreso en vivo
+
+
+def test_run_reports_each_step_and_page_resumes_it(client):
+    token = _login(client)
+    job_id = client.post("/admin/contenido/run", data={"date": "2026-12-11"},
+                         headers={"X-CSRF-Token": token}).get_json()["job_id"]
+    job = client.get(f"/admin/contenido/job/{job_id}").get_json()
+    keys = [s["key"] for s in job["progress"]]
+    assert {"contexto", "curaduria", "paquete", "lint", "guardado", "envio"} <= set(keys), keys
+    assert any(k.startswith("img_") for k in keys)
+    assert not [s for s in job["progress"] if s["status"] in ("running", "error")]
+    assert job["elapsed"] >= 0 and job["finished_at"]
+    page = client.get("/admin/contenido/p/2026-12-11").get_data(as_text=True)
+    assert job_id in page and 'id="job-card"' in page  # al recargar, la página retoma el último trabajo
+    assert job_id not in client.get("/admin/contenido/p/2026-12-12").get_data(as_text=True)
+
+
+# ------------------------------------------------------------------ catálogo
+
+
+@pytest.fixture
+def shop(services):
+    from valac_estudio.catalog import Product, StaticCatalog
+
+    services.catalog = StaticCatalog([
+        Product(id=7, nombre="Solitario Áurea", tipo_producto="anillo", stock_total=1, destacado=True,
+                images=("https://cdn.test/products/IMG_8812.webp", "https://cdn.test/products/IMG_8813.webp")),
+        Product(id=8, nombre="Cadena Riviera", tipo_producto="cadena", stock_total=0,
+                images=("https://cdn.test/products/IMG_0451.webp",)),
+        Product(id=9, nombre="Arracadas sin foto", tipo_producto="arete", stock_total=3),
+    ])
+    services.repo.set_product_note(7, "https://cdn.test/products/IMG_8812.webp", "Solitario oval en mano")
+    return services
+
+
+def _names(html):
+    return re.findall(r'<h2 class="font-semibold">([^<]+)</h2>', html)
+
+
+def test_catalog_lists_and_filters(client, shop):
+    _login(client)
+    html = client.get("/admin/contenido/catalogo").get_data(as_text=True)
+    assert _names(html) == ["Solitario Áurea", "Cadena Riviera"]  # por default solo piezas con foto
+    assert "Solitario oval en mano" in html and "Descargar las 2 fotos (.zip)" in html
+    assert _names(client.get("/admin/contenido/catalogo?q=aurea").get_data(as_text=True)) == ["Solitario Áurea"]
+    assert _names(client.get("/admin/contenido/catalogo?tipo=cadena").get_data(as_text=True)) == ["Cadena Riviera"]
+    assert _names(client.get("/admin/contenido/catalogo?vitrina=1").get_data(as_text=True)) == ["Solitario Áurea"]
+    # el form manda foto=0 (oculto) + foto=1 (casilla): marcada filtra, desmarcada muestra todo
+    assert len(_names(client.get("/admin/contenido/catalogo?foto=0&foto=1").get_data(as_text=True))) == 2
+    assert len(_names(client.get("/admin/contenido/catalogo?foto=0").get_data(as_text=True))) == 3
+
+
+def test_catalog_downloads_use_piece_name_and_only_its_photos(client, shop):
+    import io
+    import zipfile
+
+    _login(client)
+    photo = client.get("/admin/contenido/catalogo/7/foto/1")
+    assert photo.status_code == 200 and photo.mimetype == "image/png"
+    assert "solitario-aurea-2.png" in photo.headers["Content-Disposition"]
+    assert client.get("/admin/contenido/catalogo/7/foto/2").status_code == 404
+    assert client.get("/admin/contenido/catalogo/99/foto/0").status_code == 404
+    archive = client.get("/admin/contenido/catalogo/7/zip")
+    assert "solitario-aurea-fotos.zip" in archive.headers["Content-Disposition"]
+    assert zipfile.ZipFile(io.BytesIO(archive.data)).namelist() == ["solitario-aurea-1.png", "solitario-aurea-2.png"]
+    assert client.get("/admin/contenido/catalogo/9/zip").status_code == 404
+
+
+def test_catalog_photo_missing_on_cdn_is_a_clear_error(client, shop, monkeypatch):
+    from types import SimpleNamespace
+
+    _login(client)
+    monkeypatch.setattr(shop.http, "get", lambda url, timeout=None: SimpleNamespace(status_code=404, content=b""))
+    assert client.get("/admin/contenido/catalogo/7/foto/0").status_code == 502
+
+
+def test_catalog_prefer_toggles_and_only_redirects_inside_panel(client, shop):
+    from valac_estudio.pipeline import preferred_products
+
+    token = _login(client)
+    assert client.post("/admin/contenido/catalogo/7/preferir").status_code == 400  # sin CSRF
+    response = client.post("/admin/contenido/catalogo/7/preferir",
+                           data={"csrf_token": token, "next": "/admin/contenido/catalogo?q=aurea"})
+    assert response.headers["Location"].endswith("/admin/contenido/catalogo?q=aurea")
+    assert preferred_products(shop.repo) == [7]
+    assert "★ Para el próximo paquete" in client.get("/admin/contenido/catalogo").get_data(as_text=True)
+    for evil in ("https://evil.com/", "//evil.com/admin/contenido/", "/\\evil.com/admin/contenido/"):
+        response = client.post("/admin/contenido/catalogo/8/preferir", data={"csrf_token": token, "next": evil})
+        assert response.headers["Location"].endswith("/admin/contenido/catalogo"), evil
+    assert preferred_products(shop.repo) == [7, 8]  # 3 clics sobre la 8: queda marcada
+    client.post("/admin/contenido/catalogo/7/preferir", data={"csrf_token": token})
+    assert preferred_products(shop.repo) == [8]
+    assert client.post("/admin/contenido/catalogo/99/preferir", data={"csrf_token": token}).status_code == 404

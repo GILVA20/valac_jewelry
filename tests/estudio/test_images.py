@@ -96,7 +96,7 @@ def test_safe_path_rejects_traversal(bad):
         safe_path(bad)
 
 
-def test_supabase_upload_uses_cdn_url(tmp_path):
+def test_supabase_upload_uses_supabase_public_url(tmp_path):
     from types import SimpleNamespace
 
     from valac_estudio.config import Config
@@ -112,8 +112,26 @@ def test_supabase_upload_uses_cdn_url(tmp_path):
             return SimpleNamespace(status_code=200, text="")
 
     cfg = Config.from_env(make_env(tmp_path, ESTUDIO_DEMO="0", SUPABASE_URL="https://x.supabase.co",
-                                   SUPABASE_SERVICE_ROLE_KEY="srk", CDN_BASE_URL="https://cdn.valac/"))
+                                   SUPABASE_SERVICE_ROLE_KEY="srk", CDN_BASE_URL="https://cdn.valac/products/"))
     url = Storage(cfg, http=HTTP()).upload(b"x", "packages/2026-12-11/feed-v1.png", "image/png")
-    assert url == "https://cdn.valac/estudio/packages/2026-12-11/feed-v1.png"
+    # El Worker del CDN solo sirve products/ (400 para estudio/...): el Estudio usa la URL pública de Supabase.
+    assert url == "https://x.supabase.co/storage/v1/object/public/CatalogoJoyasValacJoyas/estudio/packages/2026-12-11/feed-v1.png"
     assert calls[0][0] == "https://x.supabase.co/storage/v1/object/CatalogoJoyasValacJoyas/estudio/packages/2026-12-11/feed-v1.png"
     assert calls[0][1]["x-upsert"] == "true"
+
+
+@pytest.mark.unit
+def test_legacy_cdn_urls_from_old_packages_are_rewritten(tmp_path):
+    from valac_estudio.config import Config
+    from valac_estudio.storage import fix_legacy_url
+
+    from .conftest import make_env
+
+    cfg = Config.from_env(make_env(tmp_path, ESTUDIO_DEMO="0", SUPABASE_URL="https://x.supabase.co",
+                                   SUPABASE_SERVICE_ROLE_KEY="srk", CDN_BASE_URL="https://cdn.valac/products/"))
+    old = "https://cdn.valac/products/estudio/packages/2026-12-15/feed-v1.jpg"
+    assert fix_legacy_url(cfg, old) == (
+        "https://x.supabase.co/storage/v1/object/public/CatalogoJoyasValacJoyas/estudio/packages/2026-12-15/feed-v1.jpg")
+    product = "https://cdn.valac/products/anillo-aurea.jpg"
+    assert fix_legacy_url(cfg, product) == product
+    assert fix_legacy_url(cfg, None) is None

@@ -17,8 +17,8 @@
       </div></div>
     {% elif p.type in ('image', 'video') %}
       <div class="flex"><div class="max-w-[85%] rounded-lg bg-white p-2 text-sm">
-        {% if p.type == 'video' %}<video src="{{ p[p.type].link }}" controls class="rounded w-64"></video>
-        {% else %}<img src="{{ p[p.type].link }}" alt="{{ p[p.type].caption }}" class="rounded w-64">{% endif %}
+        {% if p.type == 'video' %}<video src="{{ fix_url(p[p.type].link) }}" controls class="rounded w-64"></video>
+        {% else %}<img src="{{ fix_url(p[p.type].link) }}" alt="{{ p[p.type].caption }}" class="rounded w-64">{% endif %}
         <p class="mt-1 text-xs">{{ p[p.type].caption }}</p>
       </div></div>
     {% elif p.type == 'template' %}

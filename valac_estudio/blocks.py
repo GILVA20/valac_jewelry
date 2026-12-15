@@ -6,6 +6,7 @@ from typing import Any
 from .config import Config
 from .pipeline import date_es
 from .repo import PackageRec
+from .storage import fix_legacy_url
 
 RESULTS_LINE = "Resultados: vistas __, DMs __, citas __"
 
@@ -56,7 +57,7 @@ def package_blocks(package: PackageRec, cfg: Config, dm_times: str | None = None
                                 str(image.get("steps") or pkg.get("screen_recording_steps") or ""), number=number))
         elif image.get("url"):
             suffix = {"real": " · tu material", "catalog": " · foto de la tienda"}.get(image.get("source"), "")
-            blocks.append(Block("image", f"{number}. {label}{suffix}", url=image["url"],
+            blocks.append(Block("image", f"{number}. {label}{suffix}", url=fix_legacy_url(cfg, image["url"]),
                                 media=image.get("kind") or "image", number=number, warning=image.get("warning"),
                                 meta={"source": image.get("source")}))
         else:

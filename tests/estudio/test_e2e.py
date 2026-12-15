@@ -61,7 +61,7 @@ def clock(monkeypatch) -> Clock:
 def _world(tmp_path, mode: str, **extra_env):
     cfg = Config.from_env(make_env(
         tmp_path, ESTUDIO_DEMO="0", SUPABASE_URL="https://proj.supabase.co", SUPABASE_SERVICE_ROLE_KEY="srk",
-        CDN_BASE_URL="https://cdn.valac/", WHATSAPP_MODE=mode, WHATSAPP_DRY_RUN="", WHATSAPP_TOKEN="tok",
+        CDN_BASE_URL="https://cdn.valac/products/", WHATSAPP_MODE=mode, WHATSAPP_DRY_RUN="", WHATSAPP_TOKEN="tok",
         WHATSAPP_PHONE_NUMBER_ID="1234", **extra_env,
     ))
     db, http = FakeSupabase(), FakeHTTP()
@@ -133,7 +133,7 @@ def test_simulated_week_end_to_end(tmp_path, clock):
         assert len(images) == 4 and all(i["url"] or i["source"] == "screen_recording" for i in images)
         for img in images:
             if img["source"] == "ai":
-                assert img["url"].startswith(f"https://cdn.valac/estudio/packages/{p['date']}/")
+                assert img["url"].startswith(f"https://proj.supabase.co/storage/v1/object/public/CatalogoJoyasValacJoyas/estudio/packages/{p['date']}/")
             if img["source"] == "catalog":
                 assert img["url"] in {x["imagen"] for x in PRODUCTS}  # la foto de la tienda, intacta
     sunday = next(p for p in packages if p["date"] == "2026-12-13")
@@ -313,7 +313,7 @@ def test_cloud_flow_template_ver_material_and_retries(tmp_path, clock):
                                                     "caption": "Material: Aurea en la mano de Sofía, con permiso"}))
     assets = db.all("assets")
     assert len(assets) == 1 and assets[0]["used_on"] is None and assets[0]["source"] == "whatsapp"
-    assert assets[0]["url"].startswith("https://cdn.valac/estudio/assets/")
+    assert assets[0]["url"].startswith("https://proj.supabase.co/storage/v1/object/public/CatalogoJoyasValacJoyas/estudio/assets/")
     assert http.graph_messages[-1]["text"]["body"].startswith(f"Material #{assets[0]['id']} guardado")
 
     # Al día siguiente Gil escribió hace menos de 24 h → el paquete va directo, sin plantilla.

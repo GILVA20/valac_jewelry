@@ -335,17 +335,71 @@ def test_build_services_production_uses_one_client_per_schema(tmp_path, monkeypa
 
 
 @pytest.mark.unit
-def test_service_clients_are_cached_per_schema(monkeypatch):
+def test_service_clients_are_cached_per_schema_and_per_thread(monkeypatch):
+    import threading
+
     from valac_estudio import services as svc
 
     svc._client.cache_clear()
     made = []
-    monkeypatch.setattr("supabase.create_client", lambda url, key, options=None: made.append(options.schema) or object())
+
+    class Real:
+        def __init__(self, schema):
+            self.schema_name = schema
+
+        def table(self, name):
+            return SimpleNamespace(execute=lambda: (self.schema_name, threading.get_ident(), id(self)))
+
+    monkeypatch.setattr("supabase.create_client",
+                        lambda url, key, options=None: made.append(options.schema) or Real(options.schema))
     a = svc._client("https://p.supabase.co", "k", "estudio")
     assert svc._client("https://p.supabase.co", "k", "estudio") is a
     assert svc._client("https://p.supabase.co", "k", "public") is not a
-    assert made == ["estudio", "public"]
+    assert made == []  # se crean al primer uso, no al arrancar
+    first = a.table("jobs").execute()
+    assert a.table("jobs").execute() == first and made == ["estudio"]
+    other = []
+    worker = threading.Thread(target=lambda: other.append(a.table("jobs").execute()))
+    worker.start()
+    worker.join()
+    assert other[0][0] == "estudio" and other[0][2] != first[2]  # el hilo de fondo tiene su propio cliente
+    assert made == ["estudio", "estudio"]
     svc._client.cache_clear()
+
+
+@pytest.mark.unit
+def test_dropped_connection_is_retried_but_real_errors_are_not():
+    import httpx
+
+    from valac_estudio.supabase_safe import RETRIES, ThreadLocalClient
+
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.RemoteProtocolError("Server disconnected")
+        return "ok"
+
+    builder = SimpleNamespace(eq=lambda *a: builder, execute=flaky)
+    supa = ThreadLocalClient(lambda: SimpleNamespace(table=lambda name: builder))
+    assert supa.table("jobs").eq("id", 1).execute() == "ok" and calls["n"] == 2
+
+    always = SimpleNamespace(execute=lambda: (_ for _ in ()).throw(httpx.RemoteProtocolError("down")))
+    supa = ThreadLocalClient(lambda: SimpleNamespace(table=lambda name: always))
+    with pytest.raises(httpx.RemoteProtocolError):
+        supa.table("jobs").execute()
+
+    count = {"n": 0}
+
+    def bad():
+        count["n"] += 1
+        raise ValueError("permission denied")
+
+    supa = ThreadLocalClient(lambda: SimpleNamespace(table=lambda name: SimpleNamespace(execute=bad)))
+    with pytest.raises(ValueError):
+        supa.table("jobs").execute()
+    assert count["n"] == 1 and RETRIES >= 1
 
 
 @pytest.mark.unit
@@ -377,3 +431,122 @@ def test_cli_daily_failure_notifies_and_returns_1(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr("valac_estudio.services.build_provider", lambda cfg: NoQuota())
     assert cli.main(["daily", "--date", "2026-12-11", "--dry-run"]) == 1
     assert re.search(r"Falló el paquete del 2026-12-11: QuotaError", capsys.readouterr().out)
+
+
+# ------------------------------------------------------------------ progreso en vivo
+
+
+@pytest.mark.unit
+def test_failed_job_marks_the_running_step_as_error(services):
+    from valac_estudio import progress
+
+    progress.step("suelto", "Fuera de un trabajo")  # CLI/pruebas: no hace nada
+    services.jobs.sync = True
+
+    def boom():
+        progress.step("contexto", "Leyendo catálogo")
+        progress.done("contexto", "40 piezas")
+        progress.step("curaduria", "Curaduría", "la IA está pensando")
+        raise RuntimeError("Claude no respondió")
+
+    job = services.repo.get_job(services.jobs.submit("daily", boom, {"date": "2026-12-11"}))
+    assert job.status == "error"
+    assert [(s["key"], s["status"], s["detail"]) for s in job.progress] == [
+        ("contexto", "done", "40 piezas"), ("curaduria", "error", "Claude no respondió")]
+
+    job = services.repo.get_job(services.jobs.submit("daily", lambda: 1 / 0, {"date": "2026-12-12"}))
+    assert [(s["key"], s["status"]) for s in job.progress] == [("error", "error")]  # falló antes del primer paso
+    assert progress.current() is None
+
+
+@pytest.mark.unit
+def test_progress_without_migration_013_still_shows_current_step():
+    from valac_estudio import progress
+    from valac_estudio.jobs import JobRunner
+    from valac_estudio.repo import SupabaseRepo
+
+    from .fakes import FakeSupabase, parse_migration_without
+
+    repo = SupabaseRepo(FakeSupabase(parse_migration_without("013_estudio_progreso.sql")).view("estudio"))
+    seen = []
+
+    def work():
+        progress.step("curaduria", "Curaduría", "la IA está pensando")
+        seen.append(repo.get_job(job_id).message)
+        return "ok"
+
+    runner = JobRunner(repo, sync=True)
+    job_id = repo.create_job("daily", {}).id
+    runner._run(job_id, "daily", work)
+    assert seen == ["Curaduría · la IA está pensando"]
+    job = repo.get_job(job_id)
+    assert job.status == "done" and job.progress == []
+
+
+@pytest.mark.unit
+def test_latest_job_for_a_day_skips_other_days_and_dead_jobs(services, monkeypatch):
+    from datetime import timedelta
+
+    from valac_estudio.repo import utcnow
+
+    services.jobs.sync = True
+    first = services.jobs.submit("daily", lambda: "ok", {"date": "2026-12-11", "force": False})
+    other = services.jobs.submit("daily", lambda: "ok", {"date": "2026-12-12", "force": False})
+    again = services.jobs.submit("daily", lambda: "ok", {"date": "2026-12-11", "force": True})
+    services.repo.jobs[first].created_at -= timedelta(seconds=5)
+    assert services.jobs.latest_for("daily", {"date": "2026-12-11"}).id == again
+    assert services.jobs.latest_for("daily", {"date": "2026-12-12"}).id == other
+    assert services.jobs.latest_for("daily", {"date": "2026-12-13"}) is None
+    services.repo.update_job(other, status="running")
+    later = utcnow() + timedelta(minutes=31)
+    monkeypatch.setattr("valac_estudio.jobs.utcnow", lambda: later)
+    assert services.jobs.latest_for("daily", {"date": "2026-12-12"}) is None  # murió con un reinicio del dyno
+
+
+# ------------------------------------------------------------------ piezas pedidas desde el Catálogo
+
+
+@pytest.mark.unit
+def test_preferred_piece_reaches_curation_even_outside_the_first_40_and_is_used_once(services):
+    from valac_estudio.catalog import MAX_PRODUCTS, Product, StaticCatalog
+
+    pieces = [Product(id=i, nombre=f"Pieza {i}", images=(f"https://cdn.test/products/{i}.webp",))
+              for i in range(1, MAX_PRODUCTS + 6)]
+    services.catalog = StaticCatalog(pieces)
+    pipeline.set_preferred_products(services.repo, [MAX_PRODUCTS + 5])
+    ctx = pipeline.build_context(services, services.knowledge(), DAY)
+    assert ctx["piezas_pedidas_por_gil"] == [{"product_id": MAX_PRODUCTS + 5, "nombre": f"Pieza {MAX_PRODUCTS + 5}"}]
+    assert any(p["product_id"] == MAX_PRODUCTS + 5 for p in ctx["catalogo"])
+    pipeline.generate(services, DAY)
+    assert pipeline.preferred_products(services.repo) == []
+
+
+@pytest.mark.unit
+def test_corrupt_preferred_setting_is_ignored(services):
+    services.repo.set_setting(pipeline.PREFERRED_KEY, "no es json")
+    assert pipeline.preferred_products(services.repo) == []
+    services.repo.set_setting(pipeline.PREFERRED_KEY, '[3, "4", "x"]')
+    assert pipeline.preferred_products(services.repo) == [3, 4]
+
+
+# ------------------------------------------------------------------ imágenes de paquetes viejos
+
+
+@pytest.mark.unit
+def test_old_packages_with_cdn_image_urls_render_with_supabase_urls(services, tmp_path):
+    import dataclasses
+
+    from valac_estudio.blocks import package_blocks
+
+    pipeline.generate(services, DAY)
+    images.render_package(services, DAY)
+    package = services.repo.get_package(DAY)
+    data = dict(package.data)
+    data["images"] = [dict(img, url=f"https://cdn.valac/products/estudio/packages/2026-12-11/{img['slot']}-v1.jpg")
+                      if img.get("url") else img for img in data["images"]]
+    cfg = Config.from_env(make_env(tmp_path, ESTUDIO_DEMO="0", SUPABASE_URL="https://p.supabase.co",
+                                   SUPABASE_SERVICE_ROLE_KEY="srk", CDN_BASE_URL="https://cdn.valac/products/"))
+    urls = [b.url for b in package_blocks(dataclasses.replace(package, data=data), cfg) if b.kind == "image"]
+    assert urls and all(
+        u.startswith("https://p.supabase.co/storage/v1/object/public/CatalogoJoyasValacJoyas/estudio/packages/")
+        for u in urls)

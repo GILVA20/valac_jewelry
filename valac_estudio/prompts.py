@@ -54,6 +54,8 @@ def curation_user(ctx: dict[str, Any]) -> str:
         "corrección; E) prioridad de material: material real de clientas (material_real_sin_usar) > foto de la "
         "tienda (catalogo, solo pilares pieza o web_vitrina) > grabación de pantalla de valacjoyas.com > IA.\n"
         "CATÁLOGO: si nombras una pieza, debe existir en 'catalogo' con ese nombre exacto; nunca inventes piezas. "
+        "Si 'piezas_pedidas_por_gil' trae piezas, Gil pidió usarlas: al menos uno de los 5 conceptos usa una y, si "
+        "las reglas de hoy lo permiten (pilar pieza o web_vitrina), dale prioridad para el ganador. "
         "en_vitrina=true significa disponible para llevarse (La Vitrina). 'oro' y 'foto' son para elegir y dirigir "
         "el arte; nunca menciones material, quilataje ni precio en el copy.\n"
         "Reglas duras que valida el código (si no se cumplen, el paquete se rechaza):\n"

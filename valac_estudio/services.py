@@ -38,7 +38,9 @@ class Services:
 def _client(url: str, key: str, schema: str) -> Any:
     from supabase import ClientOptions, create_client
 
-    return create_client(url, key, options=ClientOptions(schema=schema))
+    from .supabase_safe import ThreadLocalClient
+
+    return ThreadLocalClient(lambda: create_client(url, key, options=ClientOptions(schema=schema)))
 
 
 def service_clients(cfg: Config) -> tuple[Any, Any]:

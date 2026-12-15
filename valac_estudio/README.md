@@ -40,6 +40,12 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 
 ## Pruebas
 
+El panel usa un CSS compilado propio (`valac_estudio/web/static/estudio.css`, mismos colores y tipografías que valacjoyas.com) en vez de Tailwind por CDN. Si cambias clases en los templates, recompílalo y commitéalo (Heroku no corre Node):
+
+```powershell
+npm run build-css-estudio
+```
+
 ```powershell
 .\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 257 pruebas, sin red
 .\venv\Scripts\python.exe -m pytest -q tests/estudio -m e2e                 # unit | contract | integration | e2e

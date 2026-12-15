@@ -6,6 +6,7 @@ import logging
 import secrets
 import uuid
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 from flask import (
@@ -40,7 +41,9 @@ log = logging.getLogger(__name__)
 # Modos sin webhook de Meta: los comandos de Gil se escriben en el chat del admin.
 CHAT_MODES = ("simulado", "correo")
 
-bp = Blueprint("estudio", __name__, url_prefix="/admin/contenido", template_folder="templates")
+bp = Blueprint("estudio", __name__, url_prefix="/admin/contenido", template_folder="templates",
+               static_folder="static", static_url_path="/static")
+CSS_FILE = Path(__file__).parent / "static" / "estudio.css"
 
 SETUP_PAGE = """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contenido · configuración pendiente</title>
@@ -84,7 +87,8 @@ def _inject() -> dict[str, Any]:
     return {"csrf_token": _csrf_token(), "today": services.cfg.today(), "date_es": date_es, "PILLARS": PILLARS,
             "missing_config": services.cfg.missing_for_production(), "whatsapp_mode": services.cfg.whatsapp_mode,
             "chat_enabled": services.cfg.whatsapp_mode in CHAT_MODES, "wa_link": wa_link,
-            "fix_url": lambda url: fix_legacy_url(services.cfg, url)}
+            "fix_url": lambda url: fix_legacy_url(services.cfg, url),
+            "css_version": int(CSS_FILE.stat().st_mtime) if CSS_FILE.exists() else 0}
 
 
 def _parse_day(value: str | None) -> date:

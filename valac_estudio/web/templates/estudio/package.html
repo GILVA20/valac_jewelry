@@ -1,83 +1,100 @@
 {% extends "estudio/base.html" %}
 {% block title %}Paquete {{ day.isoformat() }} · VALAC{% endblock %}
 {% block content %}
-<div class="flex items-center justify-between mb-4 text-sm">
-  <a href="{{ url_for('estudio.package_view', day=prev_day.isoformat()) }}">← {{ prev_day.day }}</a>
-  <span class="font-serif text-xl">{{ date_es(day) }}</span>
-  <a href="{{ url_for('estudio.package_view', day=next_day.isoformat()) }}">{{ next_day.day }} →</a>
-</div>
-
-<div class="mb-6">
-  <button id="run-btn" data-date="{{ day.isoformat() }}"
-          class="w-full rounded-xl bg-oro text-hueso py-4 text-lg font-semibold shadow disabled:opacity-60">
-    {% if package %}Volver a enviar{% else %}Ejecutar ahora{% endif %}
-  </button>
-  {% if package %}
-  <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" id="run-force"> Rehacer desde cero (nueva curaduría)</label>
-  {% endif %}
-  <section id="job-card" class="hidden mt-4 rounded-xl bg-white border border-noche/10 shadow-sm p-4">
-    <div class="flex items-center justify-between gap-3">
-      <h2 id="job-title" class="font-semibold"></h2>
-      <span id="job-time" class="text-xs tabular-nums text-noche/60"></span>
+<div class="lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8 lg:items-start">
+  <aside class="lg:sticky lg:top-24 space-y-4 mb-6 lg:mb-0">
+    <div class="flex items-center justify-between rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm">
+      <a href="{{ url_for('estudio.package_view', day=prev_day.isoformat()) }}" class="rounded-md px-2 py-1 hover:bg-gray-100" aria-label="Día anterior">← {{ prev_day.day }}</a>
+      <span class="font-serif text-lg text-center">{{ date_es(day) }}</span>
+      <a href="{{ url_for('estudio.package_view', day=next_day.isoformat()) }}" class="rounded-md px-2 py-1 hover:bg-gray-100" aria-label="Día siguiente">{{ next_day.day }} →</a>
     </div>
-    <p id="job-hint" class="mt-1 text-xs text-noche/60"></p>
-    <details id="job-details" class="mt-3" open>
-      <summary class="text-xs text-noche/60 cursor-pointer">Pasos</summary>
-      <ol id="job-steps" class="mt-2 space-y-2"></ol>
-    </details>
-    <div id="job-error" class="hidden mt-3 rounded-lg bg-red-50 text-red-900 p-3 text-sm">
-      <p id="job-error-text"></p>
-      <button id="retry-btn" class="mt-2 rounded-lg bg-noche text-hueso px-4 py-2 text-sm">Reintentar (sigue donde se quedó)</button>
-    </div>
-  </section>
-</div>
 
-{% if not package %}
-  <p id="no-package" class="text-center text-noche/70">No hay paquete para este día.</p>
-{% else %}
-  <div class="mb-4">
-    <div class="h-2 rounded-full bg-noche/10"><div id="progress" class="h-2 rounded-full bg-oro" style="width:0%"></div></div>
-    <p id="progress-label" class="text-xs mt-1 text-right"></p>
-  </div>
-  {% for b in blocks %}
-  {% set bid = 'b' ~ loop.index %}
-  <section class="mb-4 rounded-xl bg-white shadow-sm border border-noche/10 p-4">
-    <div class="flex items-start justify-between gap-3">
-      <h2 class="{% if b.kind == 'header' %}font-serif text-xl{% else %}font-semibold text-sm{% endif %}">{{ b.label }}</h2>
-      {% if b.kind != 'header' %}
-      <label class="flex items-center gap-1 text-xs shrink-0"><input type="checkbox" class="step" data-step="{{ loop.index }}"> Listo</label>
+    <div>
+      <button id="run-btn" data-date="{{ day.isoformat() }}"
+              class="w-full rounded-xl bg-oro text-black py-4 text-lg font-semibold shadow hover:brightness-95 transition disabled:opacity-60">
+        {% if package %}Volver a enviar{% else %}Ejecutar ahora{% endif %}
+      </button>
+      {% if package %}
+      <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" id="run-force" class="h-4 w-4 accent-oro"> Rehacer desde cero (nueva curaduría)</label>
       {% endif %}
     </div>
-    {% if b.kind == 'image' %}
-      {% if b.media == 'video' %}
-        <video src="{{ b.url }}" controls class="mt-3 w-full rounded-lg"></video>
-      {% else %}
-        <img src="{{ b.url }}" alt="{{ b.label }}" class="mt-3 w-full rounded-lg">
-      {% endif %}
-      {% if b.warning %}<p class="mt-2 text-sm text-red-800">⚠ {{ b.warning }}</p>{% endif %}
-      <div class="mt-3 flex gap-2">
-        <a href="{{ b.url }}" download class="rounded-lg bg-noche text-hueso px-4 py-2 text-sm">Descargar</a>
+
+    <section id="job-card" class="hidden rounded-xl bg-white border border-gray-200 shadow-sm p-4">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="job-title" class="font-semibold"></h2>
+        <span id="job-time" class="text-xs tabular-nums text-noche/60"></span>
       </div>
-      {% if sources.get(b.number) == 'ai' %}
-      <form method="post" action="{{ url_for('estudio.correct', day=day.isoformat()) }}" class="mt-3 flex gap-2">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="number" value="{{ b.number }}">
-        <input name="text" placeholder="Corrige: los dedos…" class="flex-1 rounded-lg border border-noche/20 px-3 py-2 text-sm">
-        <button class="rounded-lg border border-noche px-3 py-2 text-sm">Corrige</button>
-      </form>
-      {% endif %}
-    {% elif b.kind == 'copy' %}
-      <pre id="{{ bid }}" class="mt-3 whitespace-pre-wrap font-sans text-[15px] leading-relaxed bg-hueso rounded-lg p-3">{{ b.text }}</pre>
-      <button data-target="{{ bid }}" onclick="copyText(this)" class="mt-3 w-full rounded-lg bg-noche text-hueso py-3">Copiar</button>
-      {% if b.meta.get('share') %}
-      <a href="{{ wa_link(b.text) }}" target="_blank" rel="noopener" class="mt-2 block w-full text-center rounded-lg bg-[#25d366] text-white py-3">Enviar por WhatsApp</a>
-      {% endif %}
-    {% else %}
-      <pre class="mt-2 whitespace-pre-wrap font-sans text-sm {% if b.kind == 'header' %}text-noche/80{% endif %}">{{ b.text }}</pre>
+      <p id="job-hint" class="mt-1 text-xs text-noche/60"></p>
+      <details id="job-details" class="mt-3" open>
+        <summary class="text-xs text-noche/60 cursor-pointer">Pasos</summary>
+        <ol id="job-steps" class="mt-2 space-y-2"></ol>
+      </details>
+      <div id="job-error" class="hidden mt-3 rounded-lg bg-red-50 text-red-900 p-3 text-sm">
+        <p id="job-error-text"></p>
+        <button id="retry-btn" class="mt-2 rounded-lg bg-noche text-white px-4 py-2 text-sm">Reintentar (sigue donde se quedó)</button>
+      </div>
+    </section>
+
+    {% if package %}
+    <div class="rounded-xl bg-white border border-gray-200 p-4">
+      <div class="flex justify-between text-xs mb-2"><span class="font-medium">Tu checklist</span><span id="progress-label"></span></div>
+      <div class="h-2 rounded-full bg-gray-100"><div id="progress" class="h-2 rounded-full bg-oro transition-all" style="width:0%"></div></div>
+    </div>
     {% endif %}
-  </section>
-  {% endfor %}
-{% endif %}
+  </aside>
+
+  <div class="min-w-0">
+  {% if not package %}
+    <div id="no-package" class="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-noche/70">
+      <p class="font-serif text-xl mb-1">No hay paquete para este día.</p>
+      <p class="text-sm">Toca “Ejecutar ahora” y verás el avance paso a paso.</p>
+    </div>
+  {% else %}
+    <div class="grid gap-4 sm:grid-cols-2 sm:items-start">
+    {% for b in blocks %}
+    {% set bid = 'b' ~ loop.index %}
+    <section class="{% if b.kind != 'image' %}sm:col-span-2 {% endif %}rounded-xl bg-white shadow-sm border border-gray-200 p-4 min-w-0">
+      <div class="flex items-start justify-between gap-3">
+        <h2 class="{% if b.kind == 'header' %}font-serif text-xl leading-snug{% else %}font-semibold text-sm{% endif %}">{{ b.label }}</h2>
+        {% if b.kind != 'header' %}
+        <label class="flex items-center gap-1 text-xs shrink-0 cursor-pointer"><input type="checkbox" class="step h-4 w-4 accent-oro" data-step="{{ loop.index }}"> Listo</label>
+        {% endif %}
+      </div>
+      {% if b.kind == 'image' %}
+        {% if b.media == 'video' %}
+          <video src="{{ b.url }}" controls class="mt-3 w-full max-h-[70vh] rounded-lg bg-gray-100"></video>
+        {% else %}
+          <a href="{{ b.url }}" target="_blank" rel="noopener"><img src="{{ b.url }}" alt="{{ b.label }}" loading="lazy" class="mt-3 w-full max-h-[70vh] object-contain rounded-lg bg-gray-100"></a>
+        {% endif %}
+        {% if b.warning %}<p class="mt-2 text-sm text-red-800 break-words">⚠ {{ b.warning }}</p>{% endif %}
+        <div class="mt-3 flex gap-2">
+          <a href="{{ b.url }}" download class="flex-1 sm:flex-none text-center rounded-lg bg-noche text-white px-4 py-2 text-sm">Descargar</a>
+        </div>
+        {% if sources.get(b.number) == 'ai' %}
+        <form method="post" action="{{ url_for('estudio.correct', day=day.isoformat()) }}" class="mt-3 flex gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="number" value="{{ b.number }}">
+          <input name="text" placeholder="Corrige: los dedos…" class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-oro focus:outline-none">
+          <button class="rounded-lg border border-noche px-3 py-2 text-sm hover:bg-noche hover:text-white">Corrige</button>
+        </form>
+        {% endif %}
+      {% elif b.kind == 'copy' %}
+        <pre id="{{ bid }}" class="mt-3 whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed bg-hueso rounded-lg p-3">{{ b.text }}</pre>
+        <div class="mt-3 flex flex-col sm:flex-row gap-2">
+          <button data-target="{{ bid }}" onclick="copyText(this)" class="flex-1 rounded-lg bg-noche text-white py-3 sm:py-2">Copiar</button>
+          {% if b.meta.get('share') %}
+          <a href="{{ wa_link(b.text) }}" target="_blank" rel="noopener" class="flex-1 text-center rounded-lg bg-[#25d366] text-white py-3 sm:py-2">Enviar por WhatsApp</a>
+          {% endif %}
+        </div>
+      {% else %}
+        <pre class="mt-2 whitespace-pre-wrap break-words font-sans text-sm {% if b.kind == 'header' %}text-noche/80{% endif %}">{{ b.text }}</pre>
+      {% endif %}
+    </section>
+    {% endfor %}
+    </div>
+  {% endif %}
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -103,7 +120,7 @@
   const card = document.getElementById('job-card');
   const HAS_PACKAGE = {{ 'true' if package else 'false' }};
   const ICONS = { done: '✓', running: '⟳', warning: '⚠', error: '✕', skipped: '–' };
-  const COLORS = { done: 'text-green-700', running: 'text-oro animate-pulse', warning: 'text-amber-700',
+  const COLORS = { done: 'text-green-700', running: 'text-oro-oscuro animate-pulse', warning: 'text-amber-700',
                    error: 'text-red-700', skipped: 'text-noche/40' };
   let elapsed = 0, ticker = null, polling = false;
 

@@ -96,6 +96,24 @@ def test_post_without_csrf_is_rejected(client):
     assert client.post("/admin/contenido/run", data={"date": "2026-12-10"}).status_code == 400
 
 
+def test_layout_uses_compiled_css_and_marks_current_page(client):
+    """Sin Tailwind de CDN (si no carga, el panel sale sin estilos); el CSS compilado trae las clases usadas."""
+    _login(client)
+    html = client.get("/admin/contenido/catalogo").get_data(as_text=True)
+    assert "cdn.tailwindcss.com" not in html
+    href = re.search(r'href="(/admin/contenido/static/estudio\.css\?v=\d+)"', html).group(1)
+    css = client.get(href)
+    assert css.status_code == 200 and css.mimetype == "text/css"
+    body = css.get_data(as_text=True)
+    assert ".lg\\:grid-cols-\\[340px_minmax\\(0\\2c 1fr\\)\\]" in body and ".text-oro-oscuro" in body
+    assert html.count('aria-current="page">Catálogo</a>') == 2  # menú de laptop y menú móvil
+    assert 'id="menu-toggle"' in html and 'aria-current="page">Resultados' not in html
+    client.get("/logout")
+    with client.session_transaction() as s:
+        s.clear()
+    assert client.get(href).status_code == 302  # el CSS también va detrás del login del admin
+
+
 def test_run_creates_job_and_package(client):
     token = _login(client)
     response = client.post("/admin/contenido/run", data={"date": "2026-12-11"}, headers={"X-CSRF-Token": token})
@@ -213,7 +231,7 @@ def shop(services):
 
 
 def _names(html):
-    return re.findall(r'<h2 class="font-semibold">([^<]+)</h2>', html)
+    return re.findall(r'<h2 class="font-semibold[^"]*">([^<]+)</h2>', html)
 
 
 def test_catalog_lists_and_filters(client, shop):

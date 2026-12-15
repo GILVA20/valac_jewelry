@@ -2,24 +2,24 @@
 {% block title %}Material · VALAC{% endblock %}
 {% block content %}
 <h1 class="font-serif text-3xl mb-4">Material real</h1>
-<form method="post" enctype="multipart/form-data" class="space-y-3 rounded-xl bg-white p-4 border border-noche/10">
+<form method="post" enctype="multipart/form-data" class="max-w-2xl space-y-3 rounded-xl bg-white p-4 border border-gray-200">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="file" name="file" accept="image/*,video/*" required class="w-full text-sm">
-  <input name="description" placeholder="Descripción: Solitario Aurea en mano de clienta, con permiso" class="w-full rounded-lg border border-noche/20 px-3 py-2 text-sm">
-  <button class="w-full rounded-lg bg-noche text-hueso py-3">Subir</button>
+  <input name="description" placeholder="Descripción: Solitario Aurea en mano de clienta, con permiso" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+  <button class="w-full rounded-lg bg-noche text-white py-3">Subir</button>
 </form>
-<div class="mt-6 grid grid-cols-2 gap-3">
+<div class="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
   {% for a in assets %}
-  <div class="rounded-xl bg-white border border-noche/10 overflow-hidden">
+  <div class="rounded-xl bg-white border border-gray-200 overflow-hidden">
     {% if a.kind == 'video' %}<video src="{{ a.url }}" class="w-full aspect-square object-cover" muted></video>
     {% else %}<img src="{{ a.url }}" alt="Material {{ a.id }}" class="w-full aspect-square object-cover">{% endif %}
     <div class="p-2 text-xs">
-      <p class="font-semibold">#{{ a.id }} · {% if a.used_on %}usado {{ a.used_on.isoformat() }}{% else %}<span class="text-oro">sin usar</span>{% endif %}</p>
+      <p class="font-semibold">#{{ a.id }} · {% if a.used_on %}usado {{ a.used_on.isoformat() }}{% else %}<span class="text-oro-oscuro">sin usar</span>{% endif %}</p>
       <p class="mt-1 text-noche/70">{{ a.description }}</p>
     </div>
   </div>
   {% else %}
-  <p class="col-span-2 text-center text-noche/60">Aún no hay material real.</p>
+  <p class="col-span-full text-center text-noche/60">Aún no hay material real.</p>
   {% endfor %}
 </div>
 {% endblock %}

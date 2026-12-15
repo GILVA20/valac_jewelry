@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Igual que el header de la tienda: subrayado dorado al pasar o en la página actual. */
+.nav-link { position: relative; }
+.nav-link::after {
+  content: ""; position: absolute; left: 0; bottom: -6px; height: 2px; width: 0;
+  background: #D4AF37; transition: width .2s ease;
+}
+.nav-link:hover::after, .nav-link[aria-current="page"]::after { width: 100%; }
+
+html { scroll-padding-top: 5rem; }
+summary::-webkit-details-marker { display: none; }

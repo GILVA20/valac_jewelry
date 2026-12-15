@@ -4,6 +4,7 @@
   "main": "index.js",
   "scripts": {
     "build-css": "tailwindcss -i ./static/css/styles.css -o ./static/css/output.css --minify",
+    "build-css-estudio": "tailwindcss -c ./valac_estudio/web/tailwind.config.js -i ./valac_estudio/web/static/estudio.src.css -o ./valac_estudio/web/static/estudio.css --minify",
     "watch-css": "tailwindcss -i ./static/css/styles.css -o ./static/css/output.css --watch"
   },
   "repository": {

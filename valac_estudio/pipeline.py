@@ -39,6 +39,11 @@ PILLAR_ALIASES: dict[str, str] = {
 }
 # real = material de clientas que sube Gil; catalog = foto de producto de la tienda.
 MATERIAL_TYPES = {"real", "catalog", "screen_recording", "ai"}
+# video_manual = la idea pide video: no se genera, Gil recibe un prompt de 1200+ palabras para Gemini chat.
+BRIEF_SOURCES = MATERIAL_TYPES | {"video_manual"}
+REVIEW_KEYS = ("realismo", "emocion", "venta", "biblia")
+REVIEW_PASS = 8
+MIN_REVIEW_BRIEF_WORDS = 250
 CATALOG_PILLARS = {"pieza", "web_vitrina"}
 SLOTS: list[tuple[str, str]] = [("feed", "4:5"), ("story1", "9:16"), ("story2", "9:16"), ("story3", "9:16")]
 REAL_ONLY_FORMAT = "expediente"
@@ -257,7 +262,8 @@ def validate_package(pkg: dict[str, Any], winner: dict[str, Any]) -> tuple[list[
     pkg["briefs"] = [{**briefs[slot], "slot": slot, "aspect_ratio": ar} for slot, ar in SLOTS]
     material = winner.get("material") or {}
     feed = pkg["briefs"][0]
-    if feed.get("source") != material.get("type"):
+    video_feed = feed.get("source") == "video_manual" and material.get("type") == "ai"
+    if feed.get("source") != material.get("type") and not video_feed:
         errors.append(f"El feed debe usar el material del ganador ({material.get('type')})")
     feed.setdefault("asset_id", material.get("asset_id"))
     feed.setdefault("product_id", material.get("product_id"))
@@ -267,8 +273,10 @@ def validate_package(pkg: dict[str, Any], winner: dict[str, Any]) -> tuple[list[
         feed["asset_id"] = material.get("asset_id")
     for brief in pkg["briefs"]:
         source = brief.get("source")
-        if source not in MATERIAL_TYPES:
+        if source not in BRIEF_SOURCES:
             errors.append(f"{brief['slot']}: source inválido '{source}'")
+        elif source == "video_manual" and not str(brief.get("video_brief_en") or "").strip():
+            errors.append(f"{brief['slot']}: video sin video_brief_en (la idea del clip)")
         elif source == "ai":
             words = len(str(brief.get("brief_en") or "").split())
             if words == 0:
@@ -282,6 +290,115 @@ def validate_package(pkg: dict[str, Any], winner: dict[str, Any]) -> tuple[list[
         elif source == "screen_recording" and not pkg.get("screen_recording_steps"):
             errors.append("Falta screen_recording_steps para la grabación de pantalla")
     return errors, warnings
+
+
+def write_video_prompts(services: Any, knowledge: Any, winner: dict[str, Any], pkg: dict[str, Any]) -> list[str]:
+    """Prompt de 1200+ palabras por cada slot de video. Claude lo escribe; nunca se genera el video."""
+    warnings: list[str] = []
+    videos = [b for b in pkg["briefs"] if b.get("source") == "video_manual"]
+    for brief in videos:
+        label = f"Prompt de video para Gemini chat · {brief['slot']}"
+        progress.step(f"video_{brief['slot']}", label, f"escribiendo más de {prompts.VIDEO_MIN_WORDS} palabras")
+        system = prompts.video_system(knowledge)
+        try:
+            text = services.llm.generate_text(system, prompts.video_user(winner, brief))
+            words = len(text.split())
+            if words < prompts.VIDEO_MIN_WORDS:
+                progress.step(f"video_{brief['slot']}", label, f"salió de {words} palabras; lo amplío")
+                text = services.llm.generate_text(system, prompts.video_user(winner, brief, words))
+        except Exception as exc:
+            if isinstance(exc, (TypeError, AttributeError, KeyError)):
+                raise
+            log.exception("No pude escribir el prompt de video de %s", brief["slot"])
+            warnings.append(f"No pude escribir el prompt de video de {brief['slot']}: {str(exc)[:160]}")
+            progress.warn(f"video_{brief['slot']}", "falló; queda solo la idea del clip")
+            continue
+        brief["video_prompt_en"] = text.strip()
+        words = len(text.split())
+        if words < prompts.VIDEO_MIN_WORDS:
+            warnings.append(f"El prompt de video de {brief['slot']} quedó de {words} palabras "
+                            f"(se piden más de {prompts.VIDEO_MIN_WORDS})")
+            progress.warn(f"video_{brief['slot']}", f"{words} palabras")
+        else:
+            progress.done(f"video_{brief['slot']}", f"{words} palabras · listo para pegar en Gemini")
+    return warnings
+
+
+def _score(value: Any) -> int:
+    try:
+        return max(0, min(10, int(value)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def apply_review(pkg: dict[str, Any], review: dict[str, Any], linter: Linter) -> dict[str, Any]:
+    """Aplica las correcciones de Gemini si reprobó. Un texto que rompe el Manual de copy no se aplica."""
+    raw = review.get("scores") if isinstance(review.get("scores"), dict) else {}
+    scores = {k: _score(raw.get(k)) for k in REVIEW_KEYS}
+    passed = all(v >= REVIEW_PASS for v in scores.values())
+    summary: dict[str, Any] = {"scores": scores, "passed": passed, "notes": str(review.get("notes") or "")[:1200],
+                               "changed": [], "before": {}, "rejected": []}
+    if passed:
+        return summary
+    current = client_fields(pkg)
+    for path, text in (review.get("fields") or {}).items():
+        if path not in current or not isinstance(text, str) or not text.strip():
+            continue
+        violations = linter.lint_fields({path: text.strip()})
+        if violations:
+            summary["rejected"].append(f"{path}: {violations[0]}")
+            continue
+        summary["before"][path] = current[path]
+        set_path(pkg, path, text.strip())
+        summary["changed"].append(path)
+    by_slot = {b["slot"]: b for b in pkg.get("briefs") or []}
+    for slot, text in (review.get("briefs") or {}).items():
+        brief = by_slot.get(slot)
+        if brief is None or brief.get("source") != "ai" or not isinstance(text, str):
+            continue
+        if len(text.split()) < MIN_REVIEW_BRIEF_WORDS:
+            summary["rejected"].append(f"brief {slot}: llegó recortado ({len(text.split())} palabras)")
+            continue
+        summary["before"][f"brief.{slot}"] = brief.get("brief_en")
+        brief["brief_en"] = text.strip()
+        summary["changed"].append(f"brief.{slot}")
+    for slot, text in (review.get("video_prompts") or {}).items():
+        brief = by_slot.get(slot)
+        if brief is None or brief.get("source") != "video_manual" or not isinstance(text, str):
+            continue
+        if len(text.split()) < prompts.VIDEO_MIN_WORDS:
+            summary["rejected"].append(f"video {slot}: menos de {prompts.VIDEO_MIN_WORDS} palabras")
+            continue
+        summary["before"][f"video.{slot}"] = brief.get("video_prompt_en")
+        brief["video_prompt_en"] = text.strip()
+        summary["changed"].append(f"video.{slot}")
+    return summary
+
+
+def marketing_review(services: Any, knowledge: Any, winner: dict[str, Any], pkg: dict[str, Any],
+                     linter: Linter) -> tuple[dict[str, Any] | None, list[str]]:
+    model = services.llm.reviewer_model
+    label = f"Revisión de marketing con Gemini ({model})"
+    progress.step("marketing", label, "¿se ve IA?, ¿se siente?, ¿vende?")
+    try:
+        review = services.llm.review_json(prompts.reviewer_system(knowledge),
+                                          prompts.review_user(winner, pkg, client_fields(pkg)))
+    except Exception as exc:
+        if isinstance(exc, (TypeError, AttributeError, KeyError)):
+            raise
+        log.exception("La revisión de marketing falló")
+        progress.warn("marketing", f"no respondió: {str(exc)[:120]}; va la versión de Claude")
+        return None, [f"La revisión de marketing de Gemini falló ({str(exc)[:140]}); va la versión de Claude sin revisar"]
+    summary = apply_review(pkg, review if isinstance(review, dict) else {}, linter)
+    summary["model"] = model
+    s = summary["scores"]
+    scores = f"realismo {s['realismo']} · emoción {s['emocion']} · venta {s['venta']} · biblia {s['biblia']}"
+    if summary["passed"]:
+        progress.done("marketing", f"aprobó · {scores}")
+    else:
+        progress.done("marketing", f"corrigió {len(summary['changed'])} cosa(s) · {scores}")
+    warnings = [f"Gemini no aplicó {r}" for r in summary["rejected"]]
+    return summary, warnings
 
 
 def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
@@ -340,8 +457,12 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
         pkg["weekly"] = None
     progress.done("paquete")
 
-    progress.step("lint", "Revisando reglas de copy (precio, lista negra, exclamaciones, emojis)")
+    warnings += write_video_prompts(services, knowledge, winner, pkg)
     linter = Linter(knowledge.copy)
+    review, review_warnings = marketing_review(services, knowledge, winner, pkg, linter)
+    warnings += review_warnings
+
+    progress.step("lint", "Revisando reglas de copy (precio, lista negra, exclamaciones, emojis)")
     violations = linter.lint_fields(client_fields(pkg))
     attempts = 0
     while violations and attempts < 2 and budget.remaining > 0:
@@ -375,6 +496,7 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
             "images": [],
             "llm_text_calls": budget.used,
             "lint_attempts": attempts,
+            "review": review,
         },
         pillar=winner["pillar"],
         caption_format=winner["caption_format"],

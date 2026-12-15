@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any
 
 from . import progress
-from .knowledge import self_check
+from .knowledge import image_check_additions, self_check
 from .llm import sniff_image_mime
 from .repo import AssetRec
 
@@ -15,6 +15,8 @@ log = logging.getLogger(__name__)
 SLOT_LABELS = {"feed": "Feed", "story1": "Story 1", "story2": "Story 2", "story3": "Story 3"}
 BIBLE_SUFFIX = "\n\nAPPLY THE VALAC VISUAL BIBLE."
 MAX_ATTEMPTS = 3
+# Slots que hace Gil a mano: no se genera imagen.
+MANUAL_SOURCES = {"screen_recording", "video_manual"}
 ALLOWED_MEDIA = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -34,7 +36,8 @@ class ImageError(RuntimeError):
 
 
 def _checklist(knowledge: Any, brief: str) -> str:
-    return f"CHECKLIST (section 13 of the VALAC visual bible):\n{self_check(knowledge.biblia)}\n\nBRIEF:\n{brief}"
+    return (f"CHECKLIST (section 13 of the VALAC visual bible plus Gil's criteria):\n{self_check(knowledge.biblia)}\n"
+            f"{image_check_additions(knowledge.criterio)}\n\nBRIEF:\n{brief}")
 
 
 def _generate_checked(services: Any, knowledge: Any, base_prompt: str, aspect_ratio: str, path_prefix: str,
@@ -85,7 +88,7 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
         raise ImageError(f"No hay paquete para {day}")
     knowledge = services.knowledge()
     data = dict(package.data)
-    done = {i["slot"]: i for i in data.get("images") or [] if i.get("url") or i.get("source") == "screen_recording"}
+    done = {i["slot"]: i for i in data.get("images") or [] if i.get("url") or i.get("source") in MANUAL_SOURCES}
     images: list[dict[str, Any]] = []
     briefs = data["package"]["briefs"]
     for number, brief in enumerate(briefs, start=1):
@@ -103,6 +106,7 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
             "asset_id": brief.get("asset_id"),
             "product_id": brief.get("product_id"),
             "video_brief_en": brief.get("video_brief_en"),
+            "video_prompt_en": brief.get("video_prompt_en"),
             "url": None,
             "attempts": 0,
             "warning": None,
@@ -126,6 +130,8 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
         elif brief["source"] == "screen_recording":
             entry["steps"] = data["package"].get("screen_recording_steps")
             progress.skip(key, label, "grabación de pantalla: te toca a ti (pasos en el paquete)")
+        elif brief["source"] == "video_manual":
+            progress.skip(key, label, "video: no se genera; el prompt para Gemini chat está en el paquete")
         else:
             try:
                 entry.update(_generate_checked(
@@ -135,7 +141,7 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
             except Exception as exc:
                 log.exception("Falló la imagen %s de %s", slot, day)
                 entry["warning"] = f"No se pudo generar: {str(exc)[:160]}"
-        if brief["source"] != "screen_recording":
+        if brief["source"] not in MANUAL_SOURCES:
             if entry["warning"]:
                 progress.step(key, label)
                 progress.warn(key, entry["warning"][:220])

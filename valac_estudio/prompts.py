@@ -27,10 +27,15 @@ SHAPES: dict[str, str] = {
     "package": """{"post": {"format": str, "publish_time": "HH:MM", "on_screen_text": str, "on_screen_seconds": str, "music": str, "caption": str, "caption_short": str, "hashtags": [str], "alt_text": str},
  "stories": [{"n": 1, "text": str, "sticker": str, "visual": str}, {"n": 2, ...}, {"n": 3, ...}],
  "whatsapp_message": str, "dm_reply": str, "why_line": str,
- "briefs": [{"slot": "feed|story1|story2|story3", "aspect_ratio": "4:5|9:16", "source": "ai|real|catalog|screen_recording", "asset_id": int|null, "product_id": int|null, "brief_en": str|null, "video_brief_en": str|null}],
+ "briefs": [{"slot": "feed|story1|story2|story3", "aspect_ratio": "4:5|9:16", "source": "ai|real|catalog|screen_recording|video_manual", "asset_id": int|null, "product_id": int|null, "brief_en": str|null, "video_brief_en": str|null}],
  "screen_recording_steps": str|null,
  "weekly": null | {"summary": str, "winner_of_week": str, "adjustment": str, "juan_piece": {"package_date": "YYYY-MM-DD", "caption": str, "keyword": str}, "focus_next_week": str}}""",
     "correction": """{"fields": {"<ruta del campo>": "<texto reescrito>"}}""",
+    "review": """{"scores": {"realismo": int, "emocion": int, "venta": int, "biblia": int},
+ "notes": str,
+ "fields": {"<ruta del campo al cliente>": "<texto reescrito>"},
+ "briefs": {"<slot>": "<brief_en reescrito>"},
+ "video_prompts": {"<slot>": "<prompt de video reescrito, 1200+ palabras>"}}""",
     "weekly": """{"summary": str, "winner_of_week": str, "adjustment": str, "juan_piece": {"package_date": "YYYY-MM-DD", "caption": str, "keyword": str}, "focus_next_week": str}""",
 }
 
@@ -104,9 +109,12 @@ def package_user(ctx: dict[str, Any], winner: dict[str, Any]) -> str:
         "real, catalog o screen_recording, el feed usa ese source (asset_id si es real, product_id si es catalog; "
         "la foto no se edita) y brief_en=null; si es "
         "screen_recording llena screen_recording_steps con pasos numerados para grabar valacjoyas.com en el "
-        "celular. Cada brief de IA en inglés, 300 a 500 palabras, con las secciones de 4_proceso G y aplicando "
-        "la Biblia visual. Si el concepto pide video, pon video_brief_en como referencia y brief_en SIEMPRE es "
-        "la alternativa en imagen (la IA no genera video).\n"
+        "celular. Cada brief de IA en inglés, 300 a 500 palabras, con las secciones de 4_proceso G, aplicando "
+        "la Biblia visual y el Criterio de Gil (6): empieza por el momento humano y el microgesto, nombra cámara, "
+        "película y fuente de luz, y agrega 2 o 3 imperfecciones físicas para que no se vea IA.\n"
+        "VIDEO: si un slot debe ser video (reel, clip, movimiento), NO se genera: pon source=video_manual, "
+        "brief_en=null y video_brief_en con la idea del clip en 2 o 3 líneas en inglés. El prompt largo para "
+        "Gemini chat se escribe aparte.\n"
         f"{weekly}\n\n{embed_context(data)}"
     )
 
@@ -152,3 +160,71 @@ FREE_TEXT_TASKS: dict[str, str] = {
 
 def free_text_user(task: str, arg: str) -> str:
     return FREE_TEXT_TASKS[task].format(arg=arg.strip())
+
+
+# ---------------------------------------------------------------- revisor de marketing (Gemini) y videos manuales
+
+REVIEWER_PERSONA = (
+    "Eres Mariana Leal, directora comercial de VALAC Joyas: 20 años vendiendo anillos de compromiso y joyería "
+    "fina en Monterrey, San Pedro y Polanco. Sabes qué hace que un hombre de 30 a 45 años le escriba a una "
+    "joyería a las 11 de la noche. Revisas lo que escribió el estratega (Claude), que escribe bien pero piensa "
+    "analítico y frío y no vende como una persona. Tu trabajo es que se sienta, que venda y que nada se vea IA, "
+    "sin romper las reglas de copy ni la Biblia visual."
+)
+
+
+def reviewer_system(knowledge: Knowledge) -> str:
+    blocks = [REVIEWER_PERSONA, PRIORITY_NOTE]
+    for key in ("ruta", "copy", "biblia", "criterio"):
+        blocks.append(f"===== {TITLES[key]} =====\n{knowledge.get(key)}")
+    blocks.append("Responde solo JSON válido con la forma pedida. Sin texto fuera del JSON.")
+    return "\n\n".join(blocks)
+
+
+def review_user(winner: dict[str, Any], pkg: dict[str, Any], fields: dict[str, str]) -> str:
+    briefs = {b["slot"]: b.get("brief_en") for b in pkg.get("briefs") or [] if b.get("source") == "ai"}
+    videos = {b["slot"]: b.get("video_prompt_en") for b in pkg.get("briefs") or [] if b.get("video_prompt_en")}
+    return (
+        "Revisa este paquete como lo haría Gil (6 · CRITERIO DE GIL). Califica de 1 a 10: realismo (¿los "
+        "prompts y la idea evitan que se vea IA?), emocion (¿se siente un momento humano o es un objeto bonito?), "
+        "venta (¿un cliente real escribiría la palabra clave?) y biblia (¿cumple la Biblia visual?).\n"
+        "Si todas son 8 o más, deja fields, briefs y video_prompts vacíos. Si alguna es menor a 8, reescribe SOLO "
+        "lo necesario para subirla: en 'fields' los textos al cliente (usa exactamente las rutas recibidas, en "
+        "español, cumpliendo el Manual de copy: cero exclamaciones, 0 o 1 emoji, sin precio ni lista negra, misma "
+        "palabra clave), en 'briefs' los brief_en en inglés (300 a 500 palabras, misma escena e idea, más real "
+        "y más emoción) y en 'video_prompts' los prompts de video (inglés, más de 1200 palabras). "
+        "'notes': 2 a 4 líneas en español para Gil: qué no vendía o qué se veía IA y qué cambiaste.\n\n"
+        + embed_context({"winner": {k: winner.get(k) for k in ("concept", "pillar", "scene", "keyword", "why_won")},
+                         "textos_al_cliente": fields, "briefs": briefs, "video_prompts": videos})
+    )
+
+
+VIDEO_MIN_WORDS = 1200
+
+
+def video_system(knowledge: Knowledge) -> str:
+    blocks = [
+        "You are the art director of VALAC Joyas writing a prompt that Gil will paste by hand into Gemini chat "
+        "(Veo) to make a short vertical video. Nothing is generated automatically.",
+        f"===== {TITLES['biblia']} =====\n{knowledge.biblia}",
+        f"===== {TITLES['criterio']} =====\n{knowledge.criterio}",
+        "Answer only with the final prompt in English, ready to paste. No title, no quotes, no explanations.",
+    ]
+    return "\n\n".join(blocks)
+
+
+def video_user(winner: dict[str, Any], brief: dict[str, Any], words: int | None = None) -> str:
+    longer = (f"\n\nYour previous version had {words} words. Expand it to well over {VIDEO_MIN_WORDS} words by "
+              "deepening the emotion, the set imperfections, the light changes and the second-by-second action.") \
+        if words is not None else ""
+    return (
+        f"Write the video prompt for the {brief.get('slot')} slot ({brief.get('aspect_ratio') or '9:16'}). "
+        f"It must be MORE THAN {VIDEO_MIN_WORDS} WORDS and follow section 5 of Gil's criteria, in this order: "
+        "emotion and moment; characters; location and set with real imperfections; light; camera; action second "
+        "by second (6 to 8 seconds, one action); the piece; sound and ambience; film look; 9:16 format and Instagram "
+        "safe zone; negatives. It must look like a real film still in motion, never AI, and the emotion comes first."
+        f"{longer}\n\n"
+        + embed_context({"concept": winner.get("concept"), "scene": winner.get("scene"),
+                         "keyword": winner.get("keyword"), "why_won": winner.get("why_won"),
+                         "clip_idea": brief.get("video_brief_en")})
+    )

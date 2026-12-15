@@ -249,3 +249,7 @@ laid in a gentle S-curve on a minimal ivory marble surface...
 Cinematic close-up editorial photograph of a young Mexican woman...
 [full detailed prompt following the HERO BANNER template with text overlay space]
 ```
+
+## Learnings
+
+- Antes de entregar cualquier prompt, pásalo por la skill `valac-visual-review` (criterios de Gil: que no se vea IA, hiperrealista, la emoción primero). Si el pedido es un video, no se genera: se entrega un prompt de 1,200+ palabras para Gemini chat.

@@ -47,7 +47,7 @@ npm run build-css-estudio
 ```
 
 ```powershell
-.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 257 pruebas, sin red
+.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 270 pruebas, sin red
 .\venv\Scripts\python.exe -m pytest -q tests/estudio -m e2e                 # unit | contract | integration | e2e
 .\venv\Scripts\python.exe -m pip install pytest-cov                         # una vez
 .\venv\Scripts\python.exe -m pytest -q tests/estudio --cov=valac_estudio --cov-branch --cov-report=term-missing
@@ -66,7 +66,8 @@ npm run build-css-estudio
   - pipeline y datos: anti-repetición, columna inexistente, dedup de webhooks, editar fotos reales, tope de descripciones;
   - canal: regla de 24 h, paquete sin correo, wa.me en todos los textos, avisos sin correo, wa.me sin codificar.
   - Segunda ronda (progreso, catálogo, URLs, clientes por hilo): 13 mutantes, 11 detectados. Los 2 que sobrevivieron eran chequeos redundantes y se quitaron del código.
-- Cada prueba lleva exactamente un marcador: unit 174 · contract 53 · integration 22 · e2e 8.
+  - Tercera ronda (revisión de Gemini, videos manuales, puntos 11 y 12 del autochequeo): 11 de 11 detectados.
+- Cada prueba lleva exactamente un marcador: unit 185 · contract 53 · integration 24 · e2e 8.
 
 ## Puesta en marcha (una sola vez)
 
@@ -111,8 +112,9 @@ npm run build-css-estudio
 
 - **Heroku:** $0 extra. Usa el mismo dyno; Scheduler es gratis y cobra solo los minutos del job (~3–6 min/día).
 - **Supabase:** dentro del plan actual (unas cuantas filas al día; ~4 imágenes/día en el bucket).
-- **Claude (texto):** medido el 10 dic con el paquete real del 11 dic: 2 llamadas, 34.8K tokens de entrada y 14.6K de salida = **$0.43 por paquete** (~$13/mes); tarda unos 2.5 min.
-- **Gemini (imágenes):** `gemini-nano-banana-3` a ~$0.05 por imagen 2K (4–12 por día con reintentos del autochequeo), más los chequeos de visión y hasta 5 descripciones de fotos del catálogo mientras se llena el caché. Mira el consumo en Google AI Studio → Usage.
+- **Claude (texto):** medido el 10 dic con el paquete real del 11 dic: 2 llamadas, 34.8K tokens de entrada y 14.6K de salida = **$0.43 por paquete** (~$13/mes); tarda unos 2.5 min. Si la idea es un video, el prompt de 1,200+ palabras es otra llamada con un system corto (Biblia + criterio): ~$0.10–0.15 más.
+- **Gemini 4 Neon (revisión de marketing):** 1 llamada por paquete, ~$0.01–0.03.
+- **Gemini (imágenes):** `gemini-nano-banana-3` a ~$0.05 por imagen 2K (4–12 por día con reintentos del autochequeo), más los chequeos de visión y hasta 5 descripciones de fotos del catálogo mientras se llena el caché. Los slots de video no generan imagen. Mira el consumo en Google AI Studio → Usage.
 - **WhatsApp:** la plantilla de las 6:00 es una conversación de utilidad iniciada por la empresa y tiene costo por mensaje (ver tarifas de Meta para México). Las respuestas dentro de las 24 h después de que escribes son de servicio y son gratis.
 
 ## Problemas comunes
@@ -121,7 +123,9 @@ npm run build-css-estudio
 - **Llega la plantilla pero `VER` no responde:** revisa que `GIL_WHATSAPP` sea tu número y que `WHATSAPP_APP_SECRET` sea el de la app (si no coinciden, la firma da 403).
 - **Error 131047 de Meta:** pasaron más de 24 h desde tu último mensaje. El paquete llega por plantilla; responde `VER`.
 - **Error 429 de Gemini:** se reintenta 3 veces con espera. Si sigue, te llega un WhatsApp con el error; espera a que se renueve la cuota o sube de plan.
-- **Una imagen dice "revisar: …":** no pasó el autochequeo en 3 intentos. Usa `Corrige N: …` o descarta esa imagen.
+- **Una imagen dice "revisar: …":** no pasó el autochequeo en 3 intentos (Biblia + "no se ve IA" + "se lee la emoción"). Usa `Corrige N: …` o descarta esa imagen.
+- **La tarjeta "Revisión de marketing · Gemini" dice que corrigió:** Gemini 4 Neon reprobó lo que escribió Claude (realismo, emoción, venta o Biblia < 8) y su versión ya está aplicada. Si un cambio suyo rompía el Manual de copy, se queda el de Claude y aparece un aviso "Gemini no aplicó …".
+- **Un slot dice "video: pega este prompt en Gemini chat":** la idea pedía video. No se genera; copia el prompt (1,200+ palabras, en inglés) y pégalo en gemini.google.com.
 - **El paquete trae "Copy con reglas incumplidas":** el lint encontró algo prohibido después de 2 correcciones. Corrígelo a mano antes de publicar.
 - **Las imágenes salen rotas en el panel:** abre la URL de la imagen. Si es `…workers.dev/products/estudio/…` y responde 400, es el Worker del CDN (solo sirve fotos de productos); el panel ya las reescribe a la URL de Supabase. Si la URL de Supabase da 404, el archivo no se subió: usa "Rehacer".
 - **`httpx.RemoteProtocolError: Server disconnected` en los logs:** Supabase cerró una conexión o dos hilos usaron el mismo cliente. Cada hilo tiene su propio cliente y la consulta se reintenta sola (`supabase_safe.py`); si sigue, revisa el estado de Supabase.

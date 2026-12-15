@@ -288,3 +288,15 @@ def test_catalog_prefer_toggles_and_only_redirects_inside_panel(client, shop):
     client.post("/admin/contenido/catalogo/7/preferir", data={"csrf_token": token})
     assert preferred_products(shop.repo) == [8]
     assert client.post("/admin/contenido/catalogo/99/preferir", data={"csrf_token": token}).status_code == 404
+
+
+def test_panel_shows_review_card_and_gemini_button(client, services):
+    from valac_estudio import pipeline
+    from valac_estudio.llm import FakeProvider
+
+    services.llm = FakeProvider(review="reject", video_slot="story2")
+    _login(client)
+    pipeline.generate(services, date(2026, 12, 11))
+    html = client.get("/admin/contenido/p/2026-12-11").get_data(as_text=True)
+    assert "Revisión de marketing · Gemini (fake-neon)" in html and "border-oro border-l-4" in html
+    assert 'href="https://gemini.google.com/app"' in html and "Abrir Gemini" in html

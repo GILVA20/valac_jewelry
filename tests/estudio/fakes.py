@@ -90,7 +90,25 @@ def parse_migration(path: Path = MIGRATION) -> dict[str, TableDef]:
         if table.primary_key:
             table.uniques.append(table.primary_key)
         tables[f"{schema}.{name}"] = table
+    for later in sorted(path.parent.glob("0*_estudio_*.sql")):
+        if later.name <= path.name:
+            continue
+        for schema, name, column, rest in re.findall(
+                r"alter table (\w+)\.(\w+) add column if not exists (\w+) ([^;]+);", later.read_text(encoding="utf-8")):
+            col = Column(name=column, not_null="not null" in rest.lower())
+            default = re.search(r"\bdefault\s+(.+?)$", rest.strip(), re.I)
+            if default:
+                col.has_default, col.default = True, _parse_default(default.group(1))
+            tables[f"{schema}.{name}"].columns[column] = col
     return tables
+
+
+def parse_migration_without(*files: str) -> dict[str, TableDef]:
+    """Esquema como si no se hubieran corrido esas migraciones posteriores (p. ej. producción atrasada)."""
+    defs = parse_migration()
+    if "013_estudio_progreso.sql" in files:
+        defs["estudio.jobs"].columns.pop("progress", None)
+    return defs
 
 
 def _api_error(code: str, message: str) -> APIError:

@@ -6,6 +6,7 @@ import logging
 import secrets
 import uuid
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 from flask import (
@@ -30,7 +31,8 @@ from valac_estudio.config import Config, ConfigError
 from valac_estudio.daily import run_daily
 from valac_estudio.knowledge import FILES, RUTA_SETTING_KEY, read_file
 from valac_estudio.pipeline import PILLARS, date_es
-from valac_estudio.repo import ResultRec
+from valac_estudio.repo import ResultRec, utcnow
+from valac_estudio.storage import fix_legacy_url
 from valac_estudio.web import get_services
 from valac_estudio.whatsapp import DM_TIMES_KEY, wa_link
 
@@ -39,7 +41,9 @@ log = logging.getLogger(__name__)
 # Modos sin webhook de Meta: los comandos de Gil se escriben en el chat del admin.
 CHAT_MODES = ("simulado", "correo")
 
-bp = Blueprint("estudio", __name__, url_prefix="/admin/contenido", template_folder="templates")
+bp = Blueprint("estudio", __name__, url_prefix="/admin/contenido", template_folder="templates",
+               static_folder="static", static_url_path="/static")
+CSS_FILE = Path(__file__).parent / "static" / "estudio.css"
 
 SETUP_PAGE = """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contenido · configuración pendiente</title>
@@ -82,7 +86,9 @@ def _inject() -> dict[str, Any]:
         return {}
     return {"csrf_token": _csrf_token(), "today": services.cfg.today(), "date_es": date_es, "PILLARS": PILLARS,
             "missing_config": services.cfg.missing_for_production(), "whatsapp_mode": services.cfg.whatsapp_mode,
-            "chat_enabled": services.cfg.whatsapp_mode in CHAT_MODES, "wa_link": wa_link}
+            "chat_enabled": services.cfg.whatsapp_mode in CHAT_MODES, "wa_link": wa_link,
+            "fix_url": lambda url: fix_legacy_url(services.cfg, url),
+            "css_version": int(CSS_FILE.stat().st_mtime) if CSS_FILE.exists() else 0}
 
 
 def _parse_day(value: str | None) -> date:
@@ -104,8 +110,21 @@ def package_view(day: str) -> Any:
     package = services.repo.get_package(target)
     blocks = package_blocks(package, services.cfg, services.repo.get_setting(DM_TIMES_KEY)) if package else []
     sources = {i + 1: img.get("source") for i, img in enumerate((package.data or {}).get("images") or [])} if package else {}
+    job = services.jobs.latest_for("daily", {"date": target.isoformat()})
     return render_template("estudio/package.html", package=package, blocks=blocks, day=target, sources=sources,
-                           prev_day=target - timedelta(days=1), next_day=target + timedelta(days=1))
+                           prev_day=target - timedelta(days=1), next_day=target + timedelta(days=1),
+                           job=_job_json(job) if job else None)
+
+
+def _job_json(job: Any) -> dict[str, Any]:
+    start = job.started_at or job.created_at
+    end = job.finished_at or utcnow()
+    return {
+        "id": job.id, "kind": job.kind, "status": job.status, "message": job.message,
+        "progress": job.progress or [],
+        "elapsed": int((end - start).total_seconds()) if start else 0,
+        "finished_at": job.finished_at.isoformat() if job.finished_at else None,
+    }
 
 
 @bp.post("/run")
@@ -126,7 +145,7 @@ def job_status(job_id: str) -> Any:
     job = get_services().jobs.get(job_id)
     if job is None:
         abort(404)
-    return jsonify({"id": job.id, "kind": job.kind, "status": job.status, "message": job.message})
+    return jsonify(_job_json(job))
 
 
 @bp.post("/p/<day>/corrige")
@@ -249,3 +268,7 @@ def media(path: str) -> Any:
     if not file.is_file():
         abort(404)
     return send_file(file)
+
+
+# Rutas del Catálogo (mismo blueprint, mismo login y CSRF).
+from valac_estudio.web import catalog_views  # noqa: E402,F401

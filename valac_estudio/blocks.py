@@ -6,6 +6,7 @@ from typing import Any
 from .config import Config
 from .pipeline import date_es
 from .repo import PackageRec
+from .storage import fix_legacy_url
 
 RESULTS_LINE = "Resultados: vistas __, DMs __, citas __"
 
@@ -30,6 +31,37 @@ def _hashtags(value: Any) -> str:
     return str(value or "").strip()
 
 
+CHANGE_LABELS = {
+    "post.caption": "caption", "post.caption_short": "caption corta", "post.on_screen_text": "texto en pantalla",
+    "post.alt_text": "texto alternativo", "stories.0.text": "story 1", "stories.1.text": "story 2",
+    "stories.2.text": "story 3", "whatsapp_message": "WhatsApp", "dm_reply": "respuesta de DM",
+}
+
+
+def _change_label(path: str) -> str:
+    if path.startswith("brief."):
+        return f"prompt de imagen {path[6:]}"
+    if path.startswith("video."):
+        return f"prompt de video {path[6:]}"
+    return CHANGE_LABELS.get(path, path)
+
+
+def review_block(review: dict[str, Any]) -> Block:
+    s = review.get("scores") or {}
+    scores = (f"Realismo {s.get('realismo', '-')} · Emoción {s.get('emocion', '-')} · "
+              f"Venta {s.get('venta', '-')} · Biblia {s.get('biblia', '-')}")
+    if review.get("passed"):
+        verdict = "Aprobó lo que escribió Claude."
+    else:
+        changed = ", ".join(_change_label(c) for c in review.get("changed") or []) or "nada (sus cambios rompían reglas)"
+        verdict = f"Corrigió: {changed}."
+    text = f"{scores}\n{verdict}"
+    if review.get("notes"):
+        text += f"\n{review['notes']}"
+    return Block("note", f"Revisión de marketing · Gemini ({review.get('model') or 'Neon'})", text,
+                 meta={"review": True, "passed": bool(review.get("passed"))})
+
+
 def package_blocks(package: PackageRec, cfg: Config, dm_times: str | None = None) -> list[Block]:
     data = package.data or {}
     pkg = data.get("package") or {}
@@ -45,26 +77,37 @@ def package_blocks(package: PackageRec, cfg: Config, dm_times: str | None = None
     if package.warnings:
         header_text += "\n" + "\n".join(f"⚠ {w}" for w in package.warnings)
     blocks = [Block("header", header, header_text)]
+    review = data.get("review")
 
     images = data.get("images") or [
-        {"slot": b["slot"], "label": b["slot"], "source": b["source"], "url": None} for b in pkg.get("briefs") or []
+        {"slot": b["slot"], "label": b["slot"], "source": b["source"], "url": None,
+         "video_brief_en": b.get("video_brief_en"), "video_prompt_en": b.get("video_prompt_en")}
+        for b in pkg.get("briefs") or []
     ]
     for number, image in enumerate(images, start=1):
         label = image.get("label") or image["slot"]
+        if image.get("source") == "video_manual":
+            text = str(image.get("video_prompt_en") or image.get("video_brief_en") or "")
+            blocks.append(Block("copy", f"{number}. {label} · video: pega este prompt en Gemini chat "
+                                        f"({len(text.split())} palabras, no se genera)", text,
+                                number=number, meta={"gemini": True}))
+            continue
         if image.get("source") == "screen_recording":
             blocks.append(Block("note", f"{label} · grabación de pantalla de valacjoyas.com",
                                 str(image.get("steps") or pkg.get("screen_recording_steps") or ""), number=number))
         elif image.get("url"):
             suffix = {"real": " · tu material", "catalog": " · foto de la tienda"}.get(image.get("source"), "")
-            blocks.append(Block("image", f"{number}. {label}{suffix}", url=image["url"],
+            blocks.append(Block("image", f"{number}. {label}{suffix}", url=fix_legacy_url(cfg, image["url"]),
                                 media=image.get("kind") or "image", number=number, warning=image.get("warning"),
                                 meta={"source": image.get("source")}))
         else:
             blocks.append(Block("note", f"{number}. {label} · imagen pendiente",
                                 image.get("warning") or "Aún no se genera.", number=number))
-        if image.get("video_brief_en"):
+        if image.get("video_brief_en") and image.get("source") != "video_manual":
             blocks.append(Block("copy", f"{label} · brief de video (referencia, la IA no lo genera)",
                                 image["video_brief_en"]))
+    if isinstance(review, dict) and review.get("scores"):
+        blocks.append(review_block(review))
 
     blocks.append(Block(
         "note", "Post",

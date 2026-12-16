@@ -69,6 +69,7 @@ class JobRec:
     created_at: datetime | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    progress: list[dict[str, Any]] = field(default_factory=list)
 
 
 class Repo(Protocol):
@@ -91,8 +92,10 @@ class Repo(Protocol):
     def update_job(self, job_id: str, **values: Any) -> None: ...
     def get_job(self, job_id: str) -> JobRec | None: ...
     def active_jobs(self, kind: str) -> list[JobRec]: ...
+    def recent_jobs(self, kind: str, limit: int) -> list[JobRec]: ...
     def claim_message(self, message_id: str) -> bool: ...
     def get_product_note(self, product_id: int, image_url: str) -> str | None: ...
+    def product_notes_for(self, product_ids: list[int]) -> dict[tuple[int, str], str]: ...
     def set_product_note(self, product_id: int, image_url: str, description: str) -> None: ...
     def add_outbox(self, direction: str, payload: dict[str, Any]) -> None: ...
     def list_outbox(self, limit: int) -> list[dict[str, Any]]: ...
@@ -217,6 +220,12 @@ class MemoryRepo:
         with self._lock:
             return [copy.deepcopy(j) for j in self.jobs.values() if j.kind == kind and j.status in ("queued", "running")]
 
+    def recent_jobs(self, kind: str, limit: int) -> list[JobRec]:
+        with self._lock:
+            jobs = [j for j in self.jobs.values() if j.kind == kind]
+            jobs.sort(key=lambda j: j.created_at, reverse=True)
+            return [copy.deepcopy(j) for j in jobs[:limit]]
+
     def claim_message(self, message_id: str) -> bool:
         with self._lock:
             if message_id in self.messages:
@@ -231,6 +240,11 @@ class MemoryRepo:
     def set_product_note(self, product_id: int, image_url: str, description: str) -> None:
         with self._lock:
             self.notes[(product_id, image_url)] = description
+
+    def product_notes_for(self, product_ids: list[int]) -> dict[tuple[int, str], str]:
+        with self._lock:
+            wanted = set(product_ids)
+            return {k: v for k, v in self.notes.items() if k[0] in wanted}
 
     def add_outbox(self, direction: str, payload: dict[str, Any]) -> None:
         with self._lock:
@@ -283,7 +297,7 @@ def _job(row: dict[str, Any]) -> JobRec:
     return JobRec(
         id=row["id"], kind=row["kind"], args=row.get("args") or {}, status=row["status"], message=row.get("message") or "",
         created_at=_dt(row.get("created_at")), started_at=_dt(row.get("started_at")),
-        finished_at=_dt(row.get("finished_at")),
+        finished_at=_dt(row.get("finished_at")), progress=row.get("progress") or [],
     )
 
 
@@ -387,6 +401,10 @@ class SupabaseRepo:
         rows = self._t("jobs").select("*").eq("kind", kind).in_("status", ["queued", "running"]).execute().data
         return [_job(r) for r in rows or []]
 
+    def recent_jobs(self, kind: str, limit: int) -> list[JobRec]:
+        rows = self._t("jobs").select("*").eq("kind", kind).order("created_at", desc=True).limit(limit).execute().data
+        return [_job(r) for r in rows or []]
+
     def claim_message(self, message_id: str) -> bool:
         from postgrest.exceptions import APIError
 
@@ -410,6 +428,13 @@ class SupabaseRepo:
             {"product_id": product_id, "image_url": image_url, "description": description},
             on_conflict="product_id,image_url",
         ).execute()
+
+    def product_notes_for(self, product_ids: list[int]) -> dict[tuple[int, str], str]:
+        if not product_ids:
+            return {}
+        rows = (self._t("product_notes").select("product_id,image_url,description")
+                .in_("product_id", list(product_ids)).execute().data) or []
+        return {(r["product_id"], r["image_url"]): r["description"] for r in rows}
 
     def add_outbox(self, direction: str, payload: dict[str, Any]) -> None:
         self._t("outbox").insert({"direction": direction, "payload": payload}).execute()

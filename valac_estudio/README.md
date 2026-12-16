@@ -12,7 +12,8 @@ Reglas de negocio y decisiones: [docs/AGENTS.md](docs/AGENTS.md). Las reglas de 
 | WhatsApp | `Resultados: vistas 1200, DMs 3, citas 1, nota: ...` (por defecto se guarda como el paquete de ayer) |
 | WhatsApp | `Corrige 2: los dedos` (solo imágenes de IA; las fotos reales y las del catálogo no se tocan) |
 | WhatsApp | `Paquete de hoy`, `Paquete de mañana`, `Rehaz el paquete de hoy`, `Revisión semanal`, `Caption para: …`, `Responde este DM: …`, `Prepara mi cita con: …`, `Ruta del mes: …`, foto o video con `Material: descripción`, `Ayuda` |
-| Admin → Contenido Instagram | Botones Copiar y Descargar, Corrige por imagen, checklist "Listo" con barra de progreso, Ejecutar ahora, Resultados, Material, Ruta del mes, Historial |
+| Admin → Contenido Instagram | Botones Copiar y Descargar, Corrige por imagen, checklist "Listo" con barra de progreso, Ejecutar ahora (con el avance en vivo paso por paso: contexto, curaduría, copy, lint, cada imagen con su intento y autochequeo, envío; si recargas la página lo retoma), Resultados, Material, **Catálogo**, Ruta del mes, Historial |
+| Admin → Contenido → Catálogo | Fotos de la tienda (solo lectura) con buscador y filtros (tipo, en vitrina, destacados, con foto). Descarga cada foto con el nombre de la pieza (`solitario-aurea-1.jpg`) o todas en .zip, y "Usar en el próximo paquete" para que la curaduría la tome en cuenta (se usa una vez). Link directo a la tabla en Supabase |
 
 ## Probar en local sin gastar nada
 
@@ -39,15 +40,21 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 
 ## Pruebas
 
+El panel usa un CSS compilado propio (`valac_estudio/web/static/estudio.css`, mismos colores y tipografías que valacjoyas.com) en vez de Tailwind por CDN. Si cambias clases en los templates, recompílalo y commitéalo (Heroku no corre Node):
+
 ```powershell
-.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 229 pruebas, ~5 s, sin red
+npm run build-css-estudio
+```
+
+```powershell
+.\venv\Scripts\python.exe -m pytest -q tests/estudio                        # 270 pruebas, sin red
 .\venv\Scripts\python.exe -m pytest -q tests/estudio -m e2e                 # unit | contract | integration | e2e
 .\venv\Scripts\python.exe -m pip install pytest-cov                         # una vez
 .\venv\Scripts\python.exe -m pytest -q tests/estudio --cov=valac_estudio --cov-branch --cov-report=term-missing
 ```
 
 - **Dobles** ([tests/estudio/fakes.py](../tests/estudio/fakes.py)):
-  - `FakeSupabase` emula PostgREST y lee el esquema de `migrations/012_estudio_schema.sql`. Falla con el mismo código que la base real si el código usa una columna inexistente o viola unique/PK/NOT NULL/CHECK/identity, y serializa como httpx.
+  - `FakeSupabase` emula PostgREST y lee el esquema de `migrations/012_estudio_schema.sql` más los `alter table … add column` de las migraciones `0??_estudio_*.sql` posteriores (`parse_migration_without(...)` simula producción sin una migración). Falla con el mismo código que la base real si el código usa una columna inexistente o viola unique/PK/NOT NULL/CHECK/identity, y serializa como httpx.
   - `FakeHTTP` emula Storage, la Graph API de Meta (mensajes, errores como 131047, descarga de media) y las fotos del catálogo.
   - `FakeSMTP` registra conexión, TLS, login y cada correo ya decodificado (asunto, HTML y texto).
 - **contract:** el mismo set de pruebas corre contra `MemoryRepo` y contra `SupabaseRepo` sobre el doble.
@@ -58,12 +65,14 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 - **Mutation testing manual:** se inyectaron 10 bugs y la suite detectó los 10:
   - pipeline y datos: anti-repetición, columna inexistente, dedup de webhooks, editar fotos reales, tope de descripciones;
   - canal: regla de 24 h, paquete sin correo, wa.me en todos los textos, avisos sin correo, wa.me sin codificar.
-- Cada prueba lleva exactamente un marcador: unit 151 · contract 53 · integration 17 · e2e 8.
+  - Segunda ronda (progreso, catálogo, URLs, clientes por hilo): 13 mutantes, 11 detectados. Los 2 que sobrevivieron eran chequeos redundantes y se quitaron del código.
+  - Tercera ronda (revisión de Gemini, videos manuales, puntos 11 y 12 del autochequeo): 11 de 11 detectados.
+- Cada prueba lleva exactamente un marcador: unit 185 · contract 53 · integration 24 · e2e 8.
 
 ## Puesta en marcha (una sola vez)
 
 1. **Supabase**
-   1. Corre `migrations/012_estudio_schema.sql` en el SQL Editor.
+   1. Corre `migrations/012_estudio_schema.sql` y después `migrations/013_estudio_progreso.sql` en el SQL Editor. Sin la 013 todo funciona, pero el panel solo muestra el paso actual en vez de la lista de pasos.
    2. Ve a Project Settings → Data API → Exposed schemas y agrega `estudio`.
    3. Copia la service role key (Settings → API) y ponla en `SUPABASE_SERVICE_ROLE_KEY`. Es la misma que necesita valac_imports.
 2. **IA:** el texto va con Claude Opus 5.5 (`ANTHROPIC_API_KEY`, ya existe) y las imágenes con Gemini (`GOOGLE_GENAI_API_KEY`, ya existe). Gemini está en **prepago**: en AI Studio → Billing → "Available credits" activa el **auto-reload**; si no, se detiene al llegar a $0 (error 402). Revisa en Google AI Studio que los modelos `gemini-4-neon`, `gemini-4-hydrogen` y `gemini-nano-banana-3` estén vigentes. Si cambian, ajusta `ESTUDIO_TEXT_MODEL`, `ESTUDIO_VISION_MODEL` y `ESTUDIO_IMAGE_MODEL`.
@@ -93,7 +102,7 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_SENDER`, `MAIL_PASSWORD` | ya existen | SMTP de la tienda (cobranza); solo en modo `correo` |
 | `ESTUDIO_EMAIL_TO` | `MAIL_SENDER` | a quién le llega el paquete |
 | `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANG` / `GRAPH_VERSION` | `valac_paquete_listo` / `es_MX` / `v21.0` | |
-| `CDN_BASE_URL` | — | ya existe; URLs públicas de las imágenes |
+| `CDN_BASE_URL` | — | ya existe; lo usa la tienda. El Worker solo sirve `products/`, así que las imágenes del Estudio se sirven con la URL pública de Supabase (los paquetes viejos guardados con la URL del CDN se corrigen al mostrarse) |
 | `ESTUDIO_STORAGE_BUCKET` / `ESTUDIO_STORAGE_PREFIX` | `CatalogoJoyasValacJoyas` / `estudio` | |
 | `ESTUDIO_BASE_URL` | `https://www.valacjoyas.com` | link al panel en el WhatsApp |
 | `ESTUDIO_PUBLISH_TIME` / `ESTUDIO_DM_CHECK_TIMES` | `20:30` / `13:00 y 21:00` | los horarios de DMs también se editan en Ruta |
@@ -103,8 +112,9 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 
 - **Heroku:** $0 extra. Usa el mismo dyno; Scheduler es gratis y cobra solo los minutos del job (~3–6 min/día).
 - **Supabase:** dentro del plan actual (unas cuantas filas al día; ~4 imágenes/día en el bucket).
-- **Claude (texto):** medido el 10 dic con el paquete real del 11 dic: 2 llamadas, 34.8K tokens de entrada y 14.6K de salida = **$0.43 por paquete** (~$13/mes); tarda unos 2.5 min.
-- **Gemini (imágenes):** `gemini-nano-banana-3` a ~$0.05 por imagen 2K (4–12 por día con reintentos del autochequeo), más los chequeos de visión y hasta 5 descripciones de fotos del catálogo mientras se llena el caché. Mira el consumo en Google AI Studio → Usage.
+- **Claude (texto):** medido el 10 dic con el paquete real del 11 dic: 2 llamadas, 34.8K tokens de entrada y 14.6K de salida = **$0.43 por paquete** (~$13/mes); tarda unos 2.5 min. Si la idea es un video, el prompt de 1,200+ palabras es otra llamada con un system corto (Biblia + criterio): ~$0.10–0.15 más.
+- **Gemini 4 Neon (revisión de marketing):** 1 llamada por paquete, ~$0.01–0.03.
+- **Gemini (imágenes):** `gemini-nano-banana-3` a ~$0.05 por imagen 2K (4–12 por día con reintentos del autochequeo), más los chequeos de visión y hasta 5 descripciones de fotos del catálogo mientras se llena el caché. Los slots de video no generan imagen. Mira el consumo en Google AI Studio → Usage.
 - **WhatsApp:** la plantilla de las 6:00 es una conversación de utilidad iniciada por la empresa y tiene costo por mensaje (ver tarifas de Meta para México). Las respuestas dentro de las 24 h después de que escribes son de servicio y son gratis.
 
 ## Problemas comunes
@@ -113,5 +123,9 @@ Para conectar otro canal, crea una clase con `requires_template` y `send(body) -
 - **Llega la plantilla pero `VER` no responde:** revisa que `GIL_WHATSAPP` sea tu número y que `WHATSAPP_APP_SECRET` sea el de la app (si no coinciden, la firma da 403).
 - **Error 131047 de Meta:** pasaron más de 24 h desde tu último mensaje. El paquete llega por plantilla; responde `VER`.
 - **Error 429 de Gemini:** se reintenta 3 veces con espera. Si sigue, te llega un WhatsApp con el error; espera a que se renueve la cuota o sube de plan.
-- **Una imagen dice "revisar: …":** no pasó el autochequeo en 3 intentos. Usa `Corrige N: …` o descarta esa imagen.
+- **Una imagen dice "revisar: …":** no pasó el autochequeo en 3 intentos (Biblia + "no se ve IA" + "se lee la emoción"). Usa `Corrige N: …` o descarta esa imagen.
+- **La tarjeta "Revisión de marketing · Gemini" dice que corrigió:** Gemini 4 Neon reprobó lo que escribió Claude (realismo, emoción, venta o Biblia < 8) y su versión ya está aplicada. Si un cambio suyo rompía el Manual de copy, se queda el de Claude y aparece un aviso "Gemini no aplicó …".
+- **Un slot dice "video: pega este prompt en Gemini chat":** la idea pedía video. No se genera; copia el prompt (1,200+ palabras, en inglés) y pégalo en gemini.google.com.
 - **El paquete trae "Copy con reglas incumplidas":** el lint encontró algo prohibido después de 2 correcciones. Corrígelo a mano antes de publicar.
+- **Las imágenes salen rotas en el panel:** abre la URL de la imagen. Si es `…workers.dev/products/estudio/…` y responde 400, es el Worker del CDN (solo sirve fotos de productos); el panel ya las reescribe a la URL de Supabase. Si la URL de Supabase da 404, el archivo no se subió: usa "Rehacer".
+- **`httpx.RemoteProtocolError: Server disconnected` en los logs:** Supabase cerró una conexión o dos hilos usaron el mismo cliente. Cada hilo tiene su propio cliente y la consulta se reintenta sola (`supabase_safe.py`); si sigue, revisa el estado de Supabase.

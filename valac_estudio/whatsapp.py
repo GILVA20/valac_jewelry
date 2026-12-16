@@ -219,6 +219,9 @@ class EmailTransport:
             server.sendmail(cfg.mail_sender, [cfg.email_to], msg.as_string())
 
 
+GEMINI_CHAT_URL = "https://gemini.google.com/app"
+
+
 def _plain(blocks: list[Block]) -> str:
     parts = []
     for b in blocks:
@@ -245,6 +248,9 @@ def render_package_email(package: PackageRec, blocks: list[Block], cfg: Config) 
         elif b.kind == "copy":
             share = (f'<p><a href="{esc(wa_link(b.text))}" style="background:#25d366;color:#fff;padding:8px 14px;'
                      'border-radius:8px;text-decoration:none">Enviar por WhatsApp</a></p>') if b.meta.get("share") else ""
+            if b.meta.get("gemini"):
+                share = (f'<p><a href="{GEMINI_CHAT_URL}" style="background:#1f2937;color:#fff;padding:8px 14px;'
+                         'border-radius:8px;text-decoration:none">Abrir Gemini y pegar el prompt</a></p>')
             rows.append(title + '<pre style="white-space:pre-wrap;font-family:Arial,sans-serif;background:#f4efe6;'
                         f'padding:12px;border-radius:8px">{esc(b.text)}</pre>' + share)
         else:

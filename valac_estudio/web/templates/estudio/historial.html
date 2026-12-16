@@ -2,21 +2,21 @@
 {% block title %}Historial · VALAC{% endblock %}
 {% block content %}
 <h1 class="font-serif text-3xl mb-4">Últimos 30 paquetes</h1>
-<div class="space-y-3">
+<div class="grid gap-3 md:grid-cols-2">
   {% for p in packages %}
   {% set r = results.get(p.date) %}
-  <a href="{{ url_for('estudio.package_view', day=p.date.isoformat()) }}" class="block rounded-xl bg-white border border-noche/10 p-3">
+  <a href="{{ url_for('estudio.package_view', day=p.date.isoformat()) }}" class="block rounded-xl bg-white border border-gray-200 p-4 hover:border-oro hover:shadow-sm transition">
     <div class="flex justify-between text-sm">
       <span class="font-semibold">{{ date_es(p.date) }}</span>
       <span>{{ p.score }}/100 · {{ p.status }}</span>
     </div>
-    <p class="text-sm mt-1">{{ PILLARS.get(p.pillar, p.pillar) }} · {{ p.caption_format }} · <span class="text-oro">{{ p.keyword }}</span></p>
+    <p class="text-sm mt-1">{{ PILLARS.get(p.pillar, p.pillar) }} · {{ p.caption_format }} · <span class="text-oro-oscuro">{{ p.keyword }}</span></p>
     <p class="text-xs mt-1 text-noche/70">{{ p.scene }}</p>
     {% if r %}<p class="text-xs mt-1">Vistas {{ r.views or 0 }} · DMs {{ r.dms or 0 }} · Citas {{ r.appointments or 0 }}</p>{% endif %}
     {% if p.warnings %}<p class="text-xs mt-1 text-red-800">⚠ {{ p.warnings|length }} advertencia(s)</p>{% endif %}
   </a>
   {% else %}
-  <p class="text-center text-noche/60">Aún no hay paquetes.</p>
+  <p class="md:col-span-2 text-center text-noche/60">Aún no hay paquetes.</p>
   {% endfor %}
 </div>
 {% endblock %}

@@ -10,15 +10,17 @@ FILES: dict[str, str] = {
     "biblia": "3_biblia.md",
     "proceso": "4_proceso.md",
     "ruta": "5_ruta_default.md",
+    "criterio": "6_criterio_gil.md",
 }
 
-# Orden de prioridad de AGENTS.md: 5_ruta > 2_copy > 3_biblia > 4_proceso > 1_marca.
-PRIORITY: list[str] = ["ruta", "copy", "biblia", "proceso", "marca"]
+# Orden de prioridad de AGENTS.md: 5_ruta > 2_copy > 3_biblia > 6_criterio > 4_proceso > 1_marca.
+PRIORITY: list[str] = ["ruta", "copy", "biblia", "criterio", "proceso", "marca"]
 
 TITLES: dict[str, str] = {
     "ruta": "5 · RUTA DEL MES (campaña activa)",
     "copy": "2 · MANUAL DE COPY",
     "biblia": "3 · BIBLIA VISUAL",
+    "criterio": "6 · CRITERIO DE GIL (que no se vea IA, emoción, que venda, videos manuales)",
     "proceso": "4 · PROCESO DE CURADURÍA",
     "marca": "1 · MARCA Y ESTRATEGIA",
 }
@@ -38,6 +40,7 @@ class Knowledge:
     proceso: str
     ruta: str
     ruta_source: str
+    criterio: str = ""
 
     def get(self, key: str) -> str:
         return getattr(self, key)
@@ -102,3 +105,12 @@ def self_check(biblia_text: str) -> str:
     if not match:
         raise KnowledgeError("No encontré la sección 13 (self-check) en 3_biblia")
     return match.group(0).strip()
+
+
+def image_check_additions(criterio_text: str) -> str:
+    """Puntos (11) y (12) del criterio de Gil: que no se vea IA y que la emoción se lea en la imagen."""
+    match = re.search(r"^IMAGE CHECK ADDITIONS\s*\n(.*)\Z", criterio_text, flags=re.S | re.M)
+    text = match.group(1).strip() if match else ""
+    if "(11)" not in text or "(12)" not in text:
+        raise KnowledgeError("No encontré IMAGE CHECK ADDITIONS con los puntos (11) y (12) en 6_criterio_gil")
+    return text

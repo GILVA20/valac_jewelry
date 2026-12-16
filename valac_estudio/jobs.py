@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any, Callable
 
+from . import progress
 from .repo import JobRec, Repo, utcnow
 
 log = logging.getLogger(__name__)
@@ -45,11 +46,14 @@ class JobRunner:
 
     def _run(self, job_id: str, kind: str, fn: Callable[[], str | None]) -> None:
         self.repo.update_job(job_id, status="running", started_at=utcnow())
+        reporter = progress.Reporter(self.repo, job_id)
+        progress.activate(reporter)
         try:
             message = fn() or "ok"
         except Exception as exc:
             log.exception("Job %s (%s) falló", job_id, kind)
             summary = f"{type(exc).__name__}: {str(exc)[:300]}"
+            reporter.fail_running(str(exc)[:300])
             self.repo.update_job(job_id, status="error", message=summary, finished_at=utcnow())
             if self.notify is not None:
                 try:
@@ -57,7 +61,19 @@ class JobRunner:
                 except Exception:
                     log.exception("No pude avisar el error del job %s por WhatsApp", job_id)
             return
+        finally:
+            progress.activate(None)
+        reporter.close_running()
         self.repo.update_job(job_id, status="done", message=str(message)[:2000], finished_at=utcnow())
 
     def get(self, job_id: str) -> JobRec | None:
         return self.repo.get_job(job_id)
+
+    def latest_for(self, kind: str, args: dict[str, Any]) -> JobRec | None:
+        """Último trabajo de ese tipo y argumentos (para retomar el progreso al recargar la página)."""
+        for job in self.repo.recent_jobs(kind, 20):
+            if all(job.args.get(k) == v for k, v in args.items()):
+                if job.status in ("queued", "running") and _stale(job):
+                    return None
+                return job
+        return None

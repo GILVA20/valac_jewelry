@@ -35,7 +35,7 @@ Verification: `tests/test_admin_experience.py` and the complete local pytest sui
 
 - Share the workspace header styles and cross-tool links in imports and Instagram content; each dashboard retains its own section navigation and CSRF behavior.
 - Align the imports and content backgrounds, text, and accents with the store palette while preserving semantic status colors.
-- Compile content dashboard Tailwind locally instead of relying on the runtime CDN: `npm run build-estudio-css` after installing the root lockfile dependencies.
+- Compile content dashboard Tailwind locally instead of relying on the runtime CDN: `npm run build-css-estudio` after installing the root lockfile dependencies.
 - No routes, document handling, jobs, or Supabase access were migrated.
 
 ### Stage 3 — React application shells (partially implemented locally)

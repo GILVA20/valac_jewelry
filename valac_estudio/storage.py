@@ -57,9 +57,15 @@ class Storage:
         )
         if response.status_code >= 300:
             raise StorageError(f"Supabase Storage respondió {response.status_code} al subir {key}")
-        if self.cfg.cdn_base_url:
-            return f"{self.cfg.cdn_base_url.rstrip('/')}/{key}"
+        return self.public_url(key)
+
+    def public_url(self, key: str) -> str:
+        # El Worker de CDN_BASE_URL solo sirve la carpeta products/ (responde 400 para estudio/...), así que los
+        # archivos del Estudio se sirven con la URL pública de Supabase.
         return f"{self.cfg.supabase_url}/storage/v1/object/public/{self.cfg.storage_bucket}/{key}"
+
+    def fix_url(self, url: str | None) -> str | None:
+        return fix_legacy_url(self.cfg, url)
 
     def local_file(self, path: str) -> Path:
         root = self.cfg.media_dir.resolve()
@@ -67,3 +73,12 @@ class Storage:
         if root not in target.parents:
             raise StorageError(f"Ruta fuera de la carpeta local: {path!r}")
         return target
+
+
+def fix_legacy_url(cfg: Config, url: str | None) -> str | None:
+    """Corrige URLs de paquetes viejos que apuntaban al CDN (CDN_BASE_URL + estudio/...)."""
+    cdn = (cfg.cdn_base_url or "").rstrip("/")
+    prefix = f"{cdn}/{cfg.storage_prefix}/"
+    if url and cdn and cfg.supabase_url and url.startswith(prefix):
+        return f"{cfg.supabase_url}/storage/v1/object/public/{cfg.storage_bucket}/{url[len(cdn) + 1:]}"
+    return url

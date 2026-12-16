@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="theme-color" content="#ffffff">
   <title>{% block title %}Contenido · VALAC{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/estudio.css') }}" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('estudio.static', filename='estudio.css') }}?v={{ css_version }}">
   <link href="{{ url_for('static', filename='css/admin-workspaces.css') }}" rel="stylesheet">
 </head>
-<body class="bg-hueso text-noche font-sans min-h-screen">
+<body class="bg-hueso text-noche font-sans min-h-screen flex flex-col antialiased">
   <header class="valac-workspace-header">
     <div class="valac-workspace-header__inner">
       <a href="/admin/" class="valac-workspace-brand">VALAC Joyas</a>
@@ -22,27 +24,74 @@
         <a href="/admin/cobranza/">Cobranza</a>
       </nav>
     </div>
-    <div class="max-w-2xl mx-auto px-4 pb-3">
-      <nav class="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Secciones de contenido">
-        <a href="{{ url_for('estudio.results') }}">Resultados</a>
-        <a href="{{ url_for('estudio.material') }}">Material</a>
-        <a href="{{ url_for('estudio.route') }}">Ruta</a>
-        <a href="{{ url_for('estudio.history') }}">Historial</a>
-        {% if chat_enabled %}<a href="{{ url_for('estudio.simulator') }}">Chat</a>{% endif %}
+  </header>
+  {% set nav = [
+    ('estudio.package_view', 'Paquete', url_for('estudio.index')),
+    ('estudio.results', 'Resultados', url_for('estudio.results')),
+    ('estudio.material', 'Material', url_for('estudio.material')),
+    ('estudio.catalog', 'Catálogo', url_for('estudio.catalog')),
+    ('estudio.route', 'Ruta', url_for('estudio.route')),
+    ('estudio.history', 'Historial', url_for('estudio.history')),
+  ] + ([('estudio.simulator', 'Chat', url_for('estudio.simulator'))] if chat_enabled else []) %}
+  <header id="site-header" class="sticky top-0 z-40 bg-white/95 backdrop-blur shadow-md">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-4 px-4 md:px-6 py-3">
+      <a href="{{ url_for('estudio.index') }}" class="flex items-baseline gap-2 whitespace-nowrap hover:text-oro">
+        <span class="font-serif text-2xl md:text-3xl tracking-wide">VALAC Joyas</span>
+        <span class="rounded-full border border-oro/70 px-2 py-0.5 text-[11px] font-medium uppercase tracking-widest text-oro-oscuro">Contenido</span>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-6 text-[15px]" aria-label="Contenido">
+        {% for endpoint, label, href in nav %}
+        <a href="{{ href }}" class="nav-link hover:text-oro-oscuro"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+
+      <div class="hidden lg:flex items-center gap-3 text-sm">
+        <a href="/" class="hover:text-oro-oscuro" target="_blank" rel="noopener">Ver tienda ↗</a>
+        <a href="{{ url_for('admin.index') }}" class="rounded-lg border border-oro/60 px-3 py-1.5 hover:border-oro hover:bg-oro hover:text-black transition">Admin</a>
+      </div>
+
+      <button id="menu-toggle" type="button" class="lg:hidden -mr-2 p-2 rounded-md" aria-label="Abrir menú"
+              aria-expanded="false" aria-controls="mobile-menu">
+        <svg class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="mobile-menu" class="hidden lg:hidden border-t border-gray-100 bg-white shadow-md">
+      <nav class="max-w-6xl mx-auto flex flex-col p-3 text-[17px]" aria-label="Contenido">
+        {% for endpoint, label, href in nav %}
+        <a href="{{ href }}" class="rounded-md px-3 py-3 hover:bg-gray-100 {% if request.endpoint == endpoint %}bg-hueso font-semibold text-oro-oscuro{% endif %}"
+           {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+        <div class="mt-2 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 text-sm">
+          <a href="/" target="_blank" rel="noopener" class="rounded-lg border border-gray-200 py-3 text-center">Ver tienda ↗</a>
+          <a href="{{ url_for('admin.index') }}" class="rounded-lg border border-oro/60 py-3 text-center">Admin</a>
+        </div>
       </nav>
     </div>
   </header>
-  <main class="max-w-2xl mx-auto px-4 py-6">
+
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-8">
     {% if missing_config %}
       <div class="mb-4 rounded-lg border border-oro/40 bg-white px-4 py-3 text-xs">Falta configurar: {{ missing_config|join(', ') }}</div>
     {% endif %}
     {% with messages = get_flashed_messages() %}
       {% for m in messages %}
-        <div class="mb-4 rounded-lg bg-noche text-hueso px-4 py-3 text-sm">{{ m }}</div>
+        <div class="mb-4 rounded-lg border-l-4 border-oro bg-white px-4 py-3 text-sm shadow-sm">{{ m }}</div>
       {% endfor %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="border-t border-gray-200 bg-white">
+    <div class="max-w-6xl mx-auto px-4 md:px-6 py-4 text-xs text-noche/60 flex flex-wrap justify-between gap-2">
+      <span>VALAC Joyas · Panel de contenido</span>
+      <a href="{{ url_for('admin.index') }}" class="hover:text-oro-oscuro">Volver al admin</a>
+    </div>
+  </footer>
+
   <script>
     const CSRF = document.querySelector('meta[name="csrf-token"]').content;
     async function copyText(btn) {
@@ -56,6 +105,14 @@
       }
       const old = btn.innerText; btn.innerText = 'Copiado'; setTimeout(() => btn.innerText = old, 1500);
     }
+    (function () {
+      const toggle = document.getElementById('menu-toggle');
+      const menu = document.getElementById('mobile-menu');
+      toggle.addEventListener('click', () => {
+        const open = menu.classList.toggle('hidden') === false;
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>

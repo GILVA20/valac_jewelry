@@ -11,7 +11,7 @@
     <p>Costo de Envío: ${{ order_data.costo_envío }}</p>
     <p>Total: ${{ order_data.total }}</p>
   </div>
-  <a href="{{ url_for('home') }}" class="btn btn-primary mt-6">Volver a la tienda</a>
+  <a href="{{ url_for('main.home') }}" class="btn btn-primary mt-6">Volver a la tienda</a>
 </main>
 {% include 'partials/tracking.html' %}
 {% endblock %}

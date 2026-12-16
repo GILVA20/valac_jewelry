@@ -5,7 +5,8 @@ import uuid
 from datetime import date
 from typing import Any
 
-from .knowledge import self_check
+from . import progress
+from .knowledge import image_check_additions, self_check
 from .llm import sniff_image_mime
 from .repo import AssetRec
 
@@ -14,6 +15,8 @@ log = logging.getLogger(__name__)
 SLOT_LABELS = {"feed": "Feed", "story1": "Story 1", "story2": "Story 2", "story3": "Story 3"}
 BIBLE_SUFFIX = "\n\nAPPLY THE VALAC VISUAL BIBLE."
 MAX_ATTEMPTS = 3
+# Slots que hace Gil a mano: no se genera imagen.
+MANUAL_SOURCES = {"screen_recording", "video_manual"}
 ALLOWED_MEDIA = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -33,11 +36,12 @@ class ImageError(RuntimeError):
 
 
 def _checklist(knowledge: Any, brief: str) -> str:
-    return f"CHECKLIST (section 13 of the VALAC visual bible):\n{self_check(knowledge.biblia)}\n\nBRIEF:\n{brief}"
+    return (f"CHECKLIST (section 13 of the VALAC visual bible plus Gil's criteria):\n{self_check(knowledge.biblia)}\n"
+            f"{image_check_additions(knowledge.criterio)}\n\nBRIEF:\n{brief}")
 
 
 def _generate_checked(services: Any, knowledge: Any, base_prompt: str, aspect_ratio: str, path_prefix: str,
-                      version: int) -> dict[str, Any]:
+                      version: int, step_key: str | None = None, step_label: str = "") -> dict[str, Any]:
     checklist = _checklist(knowledge, base_prompt)
     prompt = base_prompt
     best: tuple[int, bytes, dict[str, Any]] | None = None
@@ -45,7 +49,11 @@ def _generate_checked(services: Any, knowledge: Any, base_prompt: str, aspect_ra
     passed = False
     for attempt in range(1, MAX_ATTEMPTS + 1):
         attempts = attempt
+        if step_key:
+            progress.step(step_key, step_label, f"intento {attempt}/{MAX_ATTEMPTS} · generando imagen")
         image = services.llm.generate_image(prompt, aspect_ratio)
+        if step_key:
+            progress.step(step_key, step_label, f"intento {attempt}/{MAX_ATTEMPTS} · autochequeo de la biblia visual")
         check = services.llm.check_image(image, checklist)
         failed = check.get("failed_points") or []
         passed = bool(check.get("pass")) and not failed
@@ -53,6 +61,8 @@ def _generate_checked(services: Any, knowledge: Any, base_prompt: str, aspect_ra
             best = (len(failed), image, check)
         if passed:
             break
+        if step_key and attempt < MAX_ATTEMPTS:
+            progress.step(step_key, step_label, f"intento {attempt} no pasó: {'; '.join(failed)[:140]} · reintentando")
         prompt = f"{base_prompt}\n\nFIX FROM THE PREVIOUS ATTEMPT: {check.get('fix_instruction') or '; '.join(failed)}"
     assert best is not None
     _, image, check = best
@@ -63,10 +73,11 @@ def _generate_checked(services: Any, knowledge: Any, base_prompt: str, aspect_ra
 
 
 def _product_photo(services: Any, product_id: Any) -> str | None:
-    for product in services.catalog.products():
-        if product.id == product_id:
-            return product.photo
-    return None
+    try:
+        products = services.catalog.products(limit=None, ids=[int(product_id)])
+    except (TypeError, ValueError):
+        return None
+    return products[0].photo if products else None
 
 
 def render_package(services: Any, day: date, *, force: bool = False) -> list[dict[str, Any]]:
@@ -77,12 +88,15 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
         raise ImageError(f"No hay paquete para {day}")
     knowledge = services.knowledge()
     data = dict(package.data)
-    done = {i["slot"]: i for i in data.get("images") or [] if i.get("url") or i.get("source") == "screen_recording"}
+    done = {i["slot"]: i for i in data.get("images") or [] if i.get("url") or i.get("source") in MANUAL_SOURCES}
     images: list[dict[str, Any]] = []
-    for brief in data["package"]["briefs"]:
+    briefs = data["package"]["briefs"]
+    for number, brief in enumerate(briefs, start=1):
         slot = brief["slot"]
+        key, label = f"img_{slot}", f"Imagen {number}/{len(briefs)} · {SLOT_LABELS[slot]}"
         if slot in done and not force:
             images.append(done[slot])
+            progress.skip(key, label, "ya estaba lista")
             continue
         entry: dict[str, Any] = {
             "slot": slot,
@@ -92,6 +106,7 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
             "asset_id": brief.get("asset_id"),
             "product_id": brief.get("product_id"),
             "video_brief_en": brief.get("video_brief_en"),
+            "video_prompt_en": brief.get("video_prompt_en"),
             "url": None,
             "attempts": 0,
             "warning": None,
@@ -99,6 +114,7 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
             "corrections": [],
         }
         if brief["source"] == "real":
+            progress.step(key, label, "usando tu material real")
             asset = repo.get_asset(brief.get("asset_id"))
             if asset is None:
                 entry["warning"] = f"No encontré el material real #{brief.get('asset_id')}"
@@ -107,20 +123,33 @@ def render_package(services: Any, day: date, *, force: bool = False) -> list[dic
                 entry["url"] = asset.url
                 entry["kind"] = asset.kind
         elif brief["source"] == "catalog":
+            progress.step(key, label, "usando la foto de la tienda")
             entry["url"] = _product_photo(services, brief.get("product_id"))
             if not entry["url"]:
                 entry["warning"] = f"El producto #{brief.get('product_id')} ya no tiene foto en la tienda"
         elif brief["source"] == "screen_recording":
             entry["steps"] = data["package"].get("screen_recording_steps")
+            progress.skip(key, label, "grabación de pantalla: te toca a ti (pasos en el paquete)")
+        elif brief["source"] == "video_manual":
+            progress.skip(key, label, "video: no se genera; el prompt para Gemini chat está en el paquete")
         else:
             try:
                 entry.update(_generate_checked(
                     services, knowledge, brief["brief_en"] + BIBLE_SUFFIX, brief["aspect_ratio"],
-                    f"packages/{day.isoformat()}/{slot}", 1,
+                    f"packages/{day.isoformat()}/{slot}", 1, step_key=key, step_label=label,
                 ))
             except Exception as exc:
                 log.exception("Falló la imagen %s de %s", slot, day)
                 entry["warning"] = f"No se pudo generar: {str(exc)[:160]}"
+        if brief["source"] not in MANUAL_SOURCES:
+            if entry["warning"]:
+                progress.step(key, label)
+                progress.warn(key, entry["warning"][:220])
+            else:
+                progress.step(key, label)
+                progress.done(key, "pasó el autochequeo" + (f" en el intento {entry['attempts']}"
+                                                             if entry.get("attempts", 0) > 1 else "")
+                              if brief["source"] == "ai" else "lista")
         images.append(entry)
         # Guarda tras cada imagen para reanudar si el proceso muere a la mitad.
         seen = {x["slot"] for x in images}

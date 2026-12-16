@@ -83,6 +83,15 @@ class Provider:
     def describe_media(self, data: bytes, mime: str) -> str:
         raise NotImplementedError
 
+    def review_json(self, system: str, user: str) -> dict[str, Any]:
+        """Revisión de marketing de lo que escribió el proveedor de texto. Siempre la hace Gemini."""
+        return self.generate_json(system, user, "review")
+
+    @property
+    def reviewer_model(self) -> str:
+        cfg = getattr(self, "cfg", None)
+        return getattr(cfg, "text_model", "") or type(self).__name__
+
 
 def _shape_text(schema_hint: str) -> str:
     from .prompts import SHAPES
@@ -92,7 +101,9 @@ def _shape_text(schema_hint: str) -> str:
 
 CHECK_PROMPT = (
     "You are the quality controller of VALAC's visual bible. Inspect the image against the checklist "
-    "and the brief below. Be strict: a single failed point means pass=false.\n"
+    "and the brief below. Be strict: a single failed point means pass=false. Gil rejects anything that looks "
+    "AI-generated or that shows an object without a human moment, so judge points (11) and (12) as a photo editor "
+    "would.\n"
     'Return only JSON: {"pass": bool, "failed_points": [str], "fix_instruction": str}. '
     "fix_instruction is one short English instruction for the image model that fixes every failed point.\n\n"
 )
@@ -239,6 +250,12 @@ FAKE_CAPTION = (
     "Cita privada — link en perfil."
 )
 
+NEON_CAPTION = (
+    "Tenía la caja en el saco desde las cuatro.\n"
+    "Nadie en la cena lo notó; ella tampoco, todavía.\n"
+    "Cita privada — link en perfil."
+)
+
 
 def _fake_brief(slot: str, aspect: str) -> str:
     sections = [
@@ -263,11 +280,40 @@ def _png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
 
 
 class FakeProvider(Provider):
-    """Respuestas deterministas con la forma exacta del pipeline, sin red ni costo."""
+    """Respuestas deterministas con la forma exacta del pipeline, sin red ni costo.
 
-    def __init__(self, fail_first_checks: int = 1) -> None:
+    review: "approve" (Neon aprueba), "reject" (reprueba y reescribe caption, story 3 y briefs) o "fail" (error).
+    video_slot: slot que la curaduría propone como video (source=video_manual).
+    """
+
+    reviewer_model = "fake-neon"
+
+    def __init__(self, fail_first_checks: int = 1, review: str = "approve", video_slot: str | None = None,
+                 short_video_first: bool = False) -> None:
         self.fail_first_checks = fail_first_checks
+        self.review = review
+        self.video_slot = video_slot
+        self.short_video_first = short_video_first
         self.calls: list[tuple[str, str]] = []
+
+    def review_json(self, system: str, user: str) -> dict[str, Any]:
+        self.calls.append(("review", ""))
+        if self.review == "fail":
+            raise LLMError("Gemini Neon no respondió")
+        ctx = extract_context(user)
+        if self.review == "approve":
+            return {"scores": {"realismo": 9, "emocion": 9, "venta": 8, "biblia": 9},
+                    "notes": "Se siente el momento y la palabra clave tiene razón de ser.",
+                    "fields": {}, "briefs": {}, "video_prompts": {}}
+        return {
+            "scores": {"realismo": 6, "emocion": 8, "venta": 5, "biblia": 9},
+            "notes": "El caption explicaba en vez de hacer sentir y la luz del feed se leía de render.",
+            "fields": {"post.caption": NEON_CAPTION, "stories.2.text": "Escribe TALLA. Lo resolvemos sin que ella lo sepa.",
+                       "campo.inventado": "no se aplica"},
+            "briefs": {slot: _fake_brief(slot, "neon") + " Candid, unposed, caught between moments."
+                       for slot in (ctx.get("briefs") or {})},
+            "video_prompts": {slot: "too short" for slot in (ctx.get("video_prompts") or {})},
+        }
 
     def generate_json(self, system: str, user: str, schema_hint: str) -> dict[str, Any]:
         self.calls.append(("json", schema_hint))
@@ -284,6 +330,9 @@ class FakeProvider(Provider):
 
     def generate_text(self, system: str, user: str) -> str:
         self.calls.append(("text", user[:40]))
+        if user.startswith("Write the video prompt"):
+            words = 300 if self.short_video_first and "previous version" not in user else 1250
+            return " ".join(["Blue hour, his cold fingers rest on the closed navy box."] * (words // 10))
         return "Llevas tres semanas mirando su mano izquierda mientras maneja.\nCita privada — link en perfil."
 
     def generate_image(self, prompt: str, aspect_ratio: str) -> bytes:
@@ -386,6 +435,10 @@ class FakeProvider(Provider):
             }
             for n in (1, 2, 3)
         ]
+        for brief in briefs:
+            if brief["slot"] == self.video_slot:
+                brief.update(source="video_manual", brief_en=None,
+                             video_brief_en="Slow push-in on his hand closing the navy box before the toast.")
         result: dict[str, Any] = {
             "post": {
                 "format": "imagen 4:5",
@@ -524,6 +577,14 @@ class HybridProvider(Provider):
 
     def describe_media(self, data: bytes, mime: str) -> str:
         return self.visual.describe_media(data, mime)
+
+    def review_json(self, system: str, user: str) -> dict[str, Any]:
+        # Claude escribe, Gemini revisa: sin respaldo a Claude (no se revisa a sí mismo).
+        return self.visual.review_json(system, user)
+
+    @property
+    def reviewer_model(self) -> str:
+        return self.visual.reviewer_model
 
     def drain_notices(self) -> list[str]:
         notices, self.notices = list(dict.fromkeys(self.notices)), []

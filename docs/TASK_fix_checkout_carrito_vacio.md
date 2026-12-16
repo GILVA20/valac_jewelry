@@ -1,5 +1,7 @@
 # Tarea: arreglar el error 500 de `/checkout` con el carrito vacío
 
+> **Estado (15 dic 2026): hecho en la rama `fix/checkout-carrito-vacio`**, pendiente de mergear a `main` y desplegar. Además del link de checkout se corrigieron 3 `url_for` rotos en `order_success.html` y `pago_en_proceso.html` (templates sin ruta que los use). `tests/store/test_templates.py` prueba `GET /checkout` con el carrito vacío y que todo `url_for('...')` de los templates exista.
+
 Documento para trabajar esta tarea en un chat aparte. Es autocontenido.
 
 ## El bug

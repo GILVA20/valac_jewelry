@@ -132,7 +132,15 @@ def create_app():
     app.register_blueprint(coupons_api)
     
     
-    admin = Admin(app, name='VALAC Joyas Admin', template_mode='bootstrap3', url='/admin', endpoint='admin')
+    from .routes.admin_portal import AdminHomeView
+    admin = Admin(
+        app,
+        name='VALAC Joyas Admin',
+        template_mode='bootstrap3',
+        url='/admin',
+        endpoint='admin',
+        index_view=AdminHomeView(name='Inicio', endpoint='admin', url='/admin'),
+    )
     from .routes.admin import SupabaseProductAdmin, BulkUploadAdminView, SalesAdmin, PaymentsAdmin, ReportsAdmin
     from .routes.admin_coupons import CouponsAdminView
     from .routes.admin_orders import OrderAdminView

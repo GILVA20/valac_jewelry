@@ -1095,8 +1095,7 @@ class PaymentsAdmin(BaseView):
     @expose("/", methods=["GET", "POST"])
     def index(self):
         if request.method == "POST":
-            # Aquí procesarías el registro de un nuevo pago
-            _success("Pago registrado exitosamente.")
+            _error("No se registró el pago: esta sección aún no está integrada.")
             return redirect(url_for(".index"))
         payments: List[Dict[str, Any]] = []  # Simulación
         logging.info("Pagos obtenidos: %s", payments)

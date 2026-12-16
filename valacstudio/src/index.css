@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,57 +8,55 @@
 All colors MUST be HSL.
 */
 
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
-
 @layer base {
   :root {
-    --background: 40 10% 97%;
-    --foreground: 0 0% 10%;
+    --background: 0 0% 96.9%;
+    --foreground: 0 0% 25.9%;
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 10%;
+    --card-foreground: 0 0% 25.9%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 10%;
+    --popover-foreground: 0 0% 25.9%;
 
-    --primary: 43 52% 54%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 46 100% 41.8%;
+    --primary-foreground: 0 0% 25.9%;
 
-    --secondary: 40 10% 94%;
-    --secondary-foreground: 0 0% 10%;
+    --secondary: 0 0% 94%;
+    --secondary-foreground: 0 0% 25.9%;
 
-    --muted: 40 10% 94%;
-    --muted-foreground: 0 0% 45%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 42%;
 
-    --accent: 43 52% 54%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 46 100% 41.8%;
+    --accent-foreground: 0 0% 25.9%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 40 10% 88%;
-    --input: 40 10% 88%;
-    --ring: 43 52% 54%;
+    --border: 0 0% 88%;
+    --input: 0 0% 88%;
+    --ring: 46 100% 41.8%;
 
     --radius: 0.75rem;
 
-    --gold: 43 52% 54%;
-    --gold-light: 43 40% 90%;
-    --gold-dark: 43 52% 40%;
-    --ivory: 40 10% 97%;
+    --gold: 46 100% 41.8%;
+    --gold-light: 46 100% 92%;
+    --gold-dark: 46 100% 32%;
+    --ivory: 0 0% 96.9%;
     --success: 142 72% 40%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 10%;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 43 52% 54%;
+    --sidebar-background: 0 0% 96.9%;
+    --sidebar-foreground: 0 0% 25.9%;
+    --sidebar-primary: 46 100% 41.8%;
+    --sidebar-primary-foreground: 0 0% 25.9%;
+    --sidebar-accent: 46 100% 92%;
+    --sidebar-accent-foreground: 0 0% 25.9%;
+    --sidebar-border: 0 0% 88%;
+    --sidebar-ring: 46 100% 41.8%;
   }
 }
 

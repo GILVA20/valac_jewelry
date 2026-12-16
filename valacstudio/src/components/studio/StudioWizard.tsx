@@ -34,15 +34,39 @@ export function StudioWizard() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card px-4 py-4">
-        <div className="mx-auto max-w-3xl flex items-center gap-3">
-          <h1 className="text-xl font-display font-semibold tracking-tight text-foreground">
-            VALAC Studio
-          </h1>
-          <span className="text-xs font-body text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
-            Beta
-          </span>
+      <header className="border-b border-border">
+        <div className="bg-[#171614] px-4 py-2 text-[#e8d4a0]">
+          <div className="mx-auto flex max-w-5xl justify-between text-[10px] font-medium tracking-[0.14em]">
+            <span>VALAC JOYAS</span>
+            <span>PANEL DE ADMINISTRACIÓN</span>
+          </div>
+        </div>
+        <div className="bg-white px-4">
+          <div className="mx-auto flex min-h-20 max-w-5xl items-center gap-4">
+            <a
+              href="/admin/"
+              className="font-display text-2xl font-semibold tracking-tight text-foreground no-underline hover:text-primary"
+            >
+              VALAC Joyas
+              <span className="mt-1 block font-sans text-[9px] font-semibold tracking-[0.22em] text-muted-foreground">
+                ADMINISTRACIÓN
+              </span>
+            </a>
+            <div className="ml-auto flex items-center gap-4 sm:gap-6">
+              <div className="text-right">
+                <h1 className="font-display text-base font-semibold text-foreground sm:text-lg">
+                  VALAC Studio
+                </h1>
+                <span className="text-xs text-muted-foreground">Beta</span>
+              </div>
+              <a
+                href="/admin/"
+                className="rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground hover:underline decoration-primary decoration-2 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:text-sm"
+              >
+                Volver al panel
+              </a>
+            </div>
+          </div>
         </div>
       </header>
 

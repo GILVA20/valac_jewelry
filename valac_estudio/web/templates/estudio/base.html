@@ -6,25 +6,29 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}Contenido · VALAC{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    if (window.tailwind) tailwind.config = { theme: { extend: {
-      colors: { noche: '#0f1830', hueso: '#f4efe6', oro: '#8f6c35' },
-      fontFamily: { serif: ['"Cormorant Garamond"', 'serif'], sans: ['Inter', 'sans-serif'] } } } };
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/estudio.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/admin-workspaces.css') }}" rel="stylesheet">
 </head>
 <body class="bg-hueso text-noche font-sans min-h-screen">
-  <header class="bg-noche text-hueso sticky top-0 z-10">
-    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <a href="{{ url_for('estudio.index') }}" class="font-serif text-2xl tracking-wide whitespace-nowrap">VALAC <span class="text-oro">Contenido</span></a>
-      <nav class="flex flex-wrap justify-end gap-x-3 gap-y-1 text-sm">
+  <header class="valac-workspace-header">
+    <div class="valac-workspace-header__inner">
+      <a href="/admin/" class="valac-workspace-brand">VALAC Joyas</a>
+      <nav class="valac-workspace-nav" aria-label="Navegación de administración">
+        <a href="/admin/">Inicio</a>
+        <a href="{{ url_for('estudio.index') }}" aria-current="page">Contenido</a>
+        <a href="/admin/envios/">Envíos de diamantes</a>
+        <a href="/admin/studio/">Studio</a>
+        <a href="/admin/cobranza/">Cobranza</a>
+      </nav>
+    </div>
+    <div class="max-w-2xl mx-auto px-4 pb-3">
+      <nav class="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Secciones de contenido">
         <a href="{{ url_for('estudio.results') }}">Resultados</a>
         <a href="{{ url_for('estudio.material') }}">Material</a>
         <a href="{{ url_for('estudio.route') }}">Ruta</a>
         <a href="{{ url_for('estudio.history') }}">Historial</a>
         {% if chat_enabled %}<a href="{{ url_for('estudio.simulator') }}">Chat</a>{% endif %}
-        <a href="{{ url_for('admin.index') }}" class="text-oro">Admin</a>
       </nav>
     </div>
   </header>

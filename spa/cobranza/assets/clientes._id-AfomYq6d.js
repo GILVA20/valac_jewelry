@@ -1,0 +1,1 @@
+import{C as e,r as t,t as n}from"./shell-BFt3TF-u.js";var r=e(),i=()=>(0,r.jsx)(n,{eyebrow:`Cliente`,title:`Expediente`,children:(0,r.jsx)(t,{error:Error(`No encontramos este cliente.`)})});export{i as notFoundComponent};

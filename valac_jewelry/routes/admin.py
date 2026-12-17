@@ -43,6 +43,7 @@ from flask_login import current_user
 
 # Si tienes otras vistas admin en este paquete
 from .admin_bulk_upload import BulkUploadAdminView  # noqa: F401  (referenciado por tu aplicación)
+from ..services.cdn import build_cdn_url
 
 # Supabase client (v2)
 try:
@@ -103,16 +104,7 @@ def _info(msg: str) -> None:
     flash(msg, "info")
 
 
-def _build_cdn_url(storage_key: str) -> str:
-    """Construye URL pública via CDN_BASE_URL con fallback a Supabase."""
-    cdn = _get_cfg("CDN_BASE_URL")
-    if cdn:
-        if storage_key.startswith("products/") and cdn.rstrip("/").endswith("/products"):
-            filename = storage_key[len("products/"):]
-            return f"{cdn}{filename}" if cdn.endswith("/") else f"{cdn}/{filename}"
-        return f"{cdn.rstrip('/')}/{storage_key.lstrip('/')}"
-    base = _get_cfg("SUPABASE_URL")
-    return f"{base}/storage/v1/object/public/CatalogoJoyasValacJoyas/{storage_key}"
+_build_cdn_url = build_cdn_url
 
 
 # ============================================================

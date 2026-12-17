@@ -1,0 +1,1 @@
+import{C as e,r as t,t as n}from"./shell-BFt3TF-u.js";var r=e(),i=({error:e})=>(0,r.jsx)(n,{eyebrow:`Hoy`,title:`Panel de cobranza`,children:(0,r.jsx)(t,{error:e,title:`No pudimos cargar el panel`})});export{i as errorComponent};

@@ -44,12 +44,7 @@ from flask_login import current_user
 # Si tienes otras vistas admin en este paquete
 from .admin_bulk_upload import BulkUploadAdminView  # noqa: F401  (referenciado por tu aplicación)
 from ..services.cdn import build_cdn_url
-
-# Supabase client (v2)
-try:
-    from supabase import create_client as sb_create_client  # type: ignore
-except Exception:  # pragma: no cover
-    sb_create_client = None
+from ..services.supabase_admin import get_service_supabase
 
 
 # ============================================================
@@ -131,29 +126,13 @@ class SupabaseProductAdmin(BaseView):
     # Supabase clients
     # ---------------------------
     def _get_service_supabase(self):
-        """
-        Devuelve un cliente Supabase usando SERVICE KEY si está disponible.
-        Si no hay SERVICE KEY, cae en la anon key (no recomendado) y loguea warning.
-        Se cachea en current_app para no recrearlo.
-        """
-        url = _get_cfg("SUPABASE_URL")
-        service_key = _get_cfg("SUPABASE_SERVICE_KEY")
-        anon_key = _get_cfg("SUPABASE_KEY")
-        key = service_key or anon_key
+        """Cliente con la llave de servicio (ver services/supabase_admin.py); se usa para Storage."""
+        return get_service_supabase()
 
-        if not url or not key:
-            raise RuntimeError("Config de Supabase incompleta (SUPABASE_URL / SUPABASE_KEY).")
-
-        if not service_key:
-            current_app.logger.warning(
-                "[storage_upload] SUPABASE_SERVICE_KEY no configurado; usando anon key (no recomendado)."
-            )
-
-        if not hasattr(current_app, "_sb_service_client"):
-            if sb_create_client is None:
-                raise RuntimeError("supabase.create_client no disponible; instala supabase>=2.x")
-            current_app._sb_service_client = sb_create_client(url, key)
-        return getattr(current_app, "_sb_service_client")
+    @property
+    def write_sb(self):
+        """Cliente para escrituras en products / product_images: llave de servicio, no la pública."""
+        return get_service_supabase()
 
     @property
     def app_sb(self):
@@ -359,7 +338,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/update-stock/<product_id>", methods=["POST"])
     def update_stock(self, product_id: str):
-        sb = self.app_sb
+        sb = self.write_sb
         try:
             if "stock_total" not in request.form:
                 _error("Falta el valor de stock_total en el formulario")
@@ -396,7 +375,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/toggle-destacado/<product_id>", methods=["POST"])
     def toggle_destacado(self, product_id: str):
-        sb = self.app_sb
+        sb = self.write_sb
         try:
             # Leer estado actual
             current = sb.table("products").select("destacado").eq("id", product_id).execute()
@@ -417,7 +396,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/toggle-estado/<product_id>", methods=["POST"])
     def toggle_estado(self, product_id: str):
-        sb = self.app_sb
+        sb = self.write_sb
         try:
             current = sb.table("products").select("activo, imagen").eq("id", product_id).execute()
             if not current.data:
@@ -469,7 +448,7 @@ class SupabaseProductAdmin(BaseView):
                 "message": "Descripción del error"
             }
         """
-        sb = self.app_sb
+        sb = self.write_sb
         ALLOWED_FIELDS = {"precio", "stock_total", "descuento_pct", "nombre"}
 
         try:
@@ -610,7 +589,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/apply_discount", methods=["POST"])
     def apply_discount(self):
-        sb = self.app_sb
+        sb = self.write_sb
         ids = request.form.getlist("product_ids")
         pct = _coerce_int(request.form.get("bulk_descuento_pct", 0)) or 0
 
@@ -631,7 +610,7 @@ class SupabaseProductAdmin(BaseView):
 
     @expose("/remove_discount", methods=["POST"])
     def remove_discount(self):
-        sb = self.app_sb
+        sb = self.write_sb
         ids = request.form.getlist("product_ids")
 
         for pid in ids:
@@ -650,7 +629,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/bulk_activate", methods=["POST"])
     def bulk_activate(self):
-        sb = self.app_sb
+        sb = self.write_sb
         ids = request.form.getlist("product_ids")
         if not ids:
             _error("No se seleccionaron productos.")
@@ -679,7 +658,7 @@ class SupabaseProductAdmin(BaseView):
 
     @expose("/bulk_deactivate", methods=["POST"])
     def bulk_deactivate(self):
-        sb = self.app_sb
+        sb = self.write_sb
         ids = request.form.getlist("product_ids")
         if not ids:
             _error("No se seleccionaron productos.")
@@ -726,7 +705,7 @@ class SupabaseProductAdmin(BaseView):
             # Stock por defecto: 1 si no se proporciona
             stock_total = _coerce_int(request.form.get("stock_total")) or 1
 
-            sb = self.app_sb
+            sb = self.write_sb
             data = {
                 "nombre": nombre,
                 "descripcion": descripcion,
@@ -784,7 +763,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/delete/<product_id>", methods=["POST"])
     def delete_product(self, product_id: str):
-        sb = self.app_sb
+        sb = self.write_sb
         try:
             # Eliminar dependencias antes del producto (silencioso si no existen)
             try:
@@ -811,7 +790,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/edit/<id>", methods=["GET", "POST"])
     def edit_product(self, id: str):
-        sb = self.app_sb
+        sb = self.write_sb
 
         if request.method == "POST":
             current_app.logger.info("[edit_product] POST id=%s keys=%s", id, list(request.form.keys()))
@@ -973,7 +952,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/update_gallery_order", methods=["POST"])
     def update_gallery_order(self):
-        sb = self.app_sb
+        sb = self.write_sb
         try:
             payload = request.get_json(force=True)
             # Acepta tanto lista plana como objeto con key "order"
@@ -1001,7 +980,7 @@ class SupabaseProductAdmin(BaseView):
     # ---------------------------
     @expose("/delete_gallery_image/<image_id>", methods=["POST"])
     def delete_gallery_image(self, image_id: str):
-        sb = self.app_sb
+        sb = self.write_sb
         response = (
             sb.table("product_images")
             .delete(returning="representation")
@@ -1023,7 +1002,7 @@ class SupabaseProductAdmin(BaseView):
         Establece la imagen seleccionada como principal SIN modificar el esquema.
         Actualiza únicamente products.imagen = URL de la imagen elegida.
         """
-        sb = self.app_sb
+        sb = self.write_sb
 
         # Obtener product_id y URL de la imagen desde product_images
         resp = sb.table("product_images").select("product_id, imagen").eq("id", image_id).single().execute()

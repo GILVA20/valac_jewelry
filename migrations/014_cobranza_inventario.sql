@@ -23,6 +23,9 @@
 --   select pg_get_functiondef('public.cob_crear_venta'::regproc);
 --
 -- Correr en el SQL Editor de Supabase. Solo crea objetos nuevos; no toca datos.
+--
+-- IMPORTANTE: 015_cobranza_inventario_guard.sql la complementa (solo service_role puede
+-- mover inventario). Si vuelves a correr esta, corre 015 después.
 
 begin;
 
@@ -241,11 +244,9 @@ revoke all on function public.cob_inv_trg_item_insert()     from public, anon, a
 revoke all on function public.cob_inv_trg_item_delete()     from public, anon, authenticated;
 revoke all on function public.cob_inv_trg_venta_cancelada() from public, anon, authenticated;
 
--- OJO: el SPA hoy entra con la anon key (009 aun no esta aplicada), igual que
--- cob_crear_venta. Por eso cob_vincular_item tambien se le da a `anon`. Cuando se
--- aplique 009, su paso 5 recorre las funciones cob_* y le quita EXECUTE a anon.
-revoke all on function public.cob_vincular_item(bigint, bigint, boolean) from public;
-grant execute on function public.cob_vincular_item(bigint, bigint, boolean) to anon, authenticated;
+-- Solo el servidor (Flask con la llave de servicio) llama esta RPC: /api/cobranza/vincular.
+revoke all on function public.cob_vincular_item(bigint, bigint, boolean) from public, anon, authenticated;
+grant execute on function public.cob_vincular_item(bigint, bigint, boolean) to service_role;
 
 commit;
 

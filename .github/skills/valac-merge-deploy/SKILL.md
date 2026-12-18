@@ -6,16 +6,20 @@ description: "Cómo mergear una rama a main y desplegar valac_jewelry a Heroku s
 # Merge y deploy de valac_jewelry (regla de Gil)
 
 - La rama principal es **`main`** (no `master`). Remotos: `origin` (GitHub `GILVA20/valac_jewelry`) y `heroku` (app `valacjoyas`).
+- También aplica al clon `C:\Repos\Personal\valac-estudio-captions-clean`: ejecuta el flujo en el clon donde está la rama, sin cambiar al otro repositorio. Antes de empezar, comprueba la rama, el árbol y los remotos; este clon tiene `origin`, pero no `heroku`.
 - **Siempre `git pull origin main` antes de mergear**, porque Gil mergea varias branches a la vez. Se hace dos veces: antes de actualizar la rama y otra vez justo antes del merge final.
+- No hagas merge, push ni deploy sin autorización expresa de Gil.
 - **Nunca `git push heroku` sin el OK de Gil.** GitHub y Heroku son pasos distintos.
 - Prohibido `push --force`, `reset --hard` o borrar branches de otros.
 
 ## Comandos (PowerShell, en orden; cada bloque depende del anterior)
 
-Cambia `<rama>` por la branch a mergear (ej. `fix/checkout-carrito-vacio`).
+Cambia `<rama>` por la branch a mergear (ej. `fix/checkout-carrito-vacio`). Usa la ruta del clon correspondiente; para Estudio es `C:\Repos\Personal\valac-estudio-captions-clean`. Si no existe su `venv`, usa un entorno de Python preparado para ese clon. Si falta el remoto `heroku`, detente antes del push a Heroku: no lo agregues ni cambies de clon sin autorización.
 
 ```powershell
 cd C:\Repos\Personal\valac_jewelry
+# Para la rama del Estudio, usa en su lugar:
+# cd C:\Repos\Personal\valac-estudio-captions-clean
 
 # 1. Trae main actualizado
 git checkout main

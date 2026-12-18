@@ -10,8 +10,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('estudio.static', filename='estudio.css') }}?v={{ css_version }}">
+  <link href="{{ url_for('static', filename='css/admin-workspaces.css') }}" rel="stylesheet">
 </head>
 <body class="bg-hueso text-noche font-sans min-h-screen flex flex-col antialiased">
+  <header class="valac-workspace-header">
+    <div class="valac-workspace-header__inner">
+      <a href="/admin/" class="valac-workspace-brand">VALAC Joyas</a>
+      <nav class="valac-workspace-nav" aria-label="Navegación de administración">
+        <a href="/admin/">Inicio</a>
+        <a href="{{ url_for('estudio.index') }}" aria-current="page">Contenido</a>
+        <a href="/admin/envios/">Envíos de diamantes</a>
+        <a href="/admin/studio/">Studio</a>
+        <a href="/admin/cobranza/">Cobranza</a>
+      </nav>
+    </div>
+  </header>
   {% set nav = [
     ('estudio.package_view', 'Paquete', url_for('estudio.index')),
     ('estudio.results', 'Resultados', url_for('estudio.results')),

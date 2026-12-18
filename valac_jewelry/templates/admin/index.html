@@ -1,0 +1,92 @@
+{% extends 'admin/master.html' %}
+
+{% macro access_link(title, description, href, icon) %}
+  <a class="admin-overview__link" href="{{ href }}">
+    <span class="admin-overview__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+        {% if icon == 'diamond' %}
+        <path d="M3 9 7 4h10l4 5-9 11L3 9ZM3 9h18M7 4l2 5 3 11 3-11 2-5"/>
+        {% elif icon == 'box' %}
+        <path d="M4 7 12 3l8 4v10l-8 4-8-4V7Zm0 0 8 4 8-4M12 11v10"/>
+        {% elif icon == 'document' %}
+        <path d="M6 3h8l4 4v14H6V3Zm8 0v5h4M9 12h6M9 16h6"/>
+        {% elif icon == 'chart' %}
+        <path d="M4 20h16M6 17v-5M12 17V6M18 17V9"/>
+        {% elif icon == 'star' %}
+        <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>
+        {% elif icon == 'camera' %}
+        <path d="M4 8h4l2-3h4l2 3h4v11H4V8Zm8 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+        {% elif icon == 'people' %}
+        <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0"/>
+        {% elif icon == 'image' %}
+        <path d="M4 5h16v14H4V5Zm1 12 4-4 3 3 3-4 4 5M8 9h.01"/>
+        {% elif icon == 'tag' %}
+        <path d="M3 12V4h8l9 9-7 7-10-8Zm4-4h.01"/>
+        {% else %}
+        <path d="M4 7h16v12H4V7Zm0 4h16M7 15h4"/>
+        {% endif %}
+      </svg>
+    </span>
+    <span class="admin-overview__link-copy">
+      <strong>{{ title }}</strong>
+      <span>{{ description }}</span>
+    </span>
+    <span class="admin-overview__arrow" aria-hidden="true">↗</span>
+  </a>
+{% endmacro %}
+
+{% block body %}
+<main class="admin-overview">
+  <header class="admin-overview__hero">
+    <div>
+      <p class="admin-overview__eyebrow"><span aria-hidden="true">✦</span> UN ESPACIO PARA CADA DETALLE</p>
+      <h1>Centro de administración</h1>
+      <p class="admin-overview__subtitle">La esencia de VALAC, en un solo lugar.</p>
+    </div>
+    <div class="admin-overview__hero-mark" aria-hidden="true">
+      <span>V</span>
+      <small>VALAC JOYAS</small>
+    </div>
+  </header>
+
+  <div class="admin-overview__layout">
+    <div class="admin-overview__main">
+      <div class="admin-overview__section-heading">
+        <div><p class="admin-overview__label">TU NEGOCIO</p><h2>Todo en su lugar</h2></div>
+        <span class="admin-overview__heading-line" aria-hidden="true"></span>
+      </div>
+      <div class="admin-overview__groups">
+        <section class="admin-overview__group" aria-labelledby="admin-store-title">
+          <div class="admin-overview__group-heading"><span class="admin-overview__number">01</span><h3 id="admin-store-title">Tienda</h3></div>
+          {{ access_link('Productos', 'Catálogo, inventario y galería', url_for('supabase_products.index'), 'diamond') }}
+          {{ access_link('Carga masiva', 'Importar productos', url_for('bulk_upload.index'), 'box') }}
+          {{ access_link('Cupones', 'Códigos y descuentos', url_for('admin_coupons.index'), 'tag') }}
+          {{ access_link('Promociones', 'Contenido promocional', url_for('admin_promo.index'), 'star') }}
+          {{ access_link('Reseñas', 'Opiniones de clientes', url_for('admin_reviews.index'), 'people') }}
+        </section>
+        <section class="admin-overview__group" aria-labelledby="admin-operations-title">
+          <div class="admin-overview__group-heading"><span class="admin-overview__number">02</span><h3 id="admin-operations-title">Operación</h3></div>
+          {{ access_link('Órdenes', 'Pedidos de la tienda', url_for('admin_orders.index'), 'box') }}
+          {{ access_link('Ventas', 'Integración pendiente', url_for('sales.index'), 'chart') }}
+          {{ access_link('Pagos y cobranza', 'Integración pendiente', url_for('payments.index'), 'payment') }}
+          {{ access_link('Reportes', 'Integración pendiente', url_for('reports.index'), 'document') }}
+          {{ access_link('Analytics', 'Métricas y desempeño', url_for('analytics.index'), 'chart') }}
+        </section>
+      </div>
+    </div>
+
+    <aside class="admin-overview__tools" aria-labelledby="admin-tools-title">
+      <p class="admin-overview__label">VALAC EN UN SOLO LUGAR</p>
+      <h2 id="admin-tools-title">Herramientas de equipo<span class="admin-overview__gold">.</span></h2>
+      <p class="admin-overview__tools-intro">Tus espacios de trabajo, conectados.</p>
+      <div class="admin-overview__tools-list">
+        {{ access_link('VALAC Studio', 'Fotografía de producto', '/admin/studio/', 'camera') }}
+        {{ access_link('VALAC Cobranza', 'Clientes, saldos y pagos', '/admin/cobranza/', 'people') }}
+        {{ access_link('Envíos de diamantes', 'Importaciones y expedientes', '/admin/envios/', 'diamond') }}
+        {{ access_link('Contenido Instagram', 'Contenido para redes', '/admin/contenido/', 'image') }}
+      </div>
+      <p class="admin-overview__signature">Cada detalle importa <span aria-hidden="true">✦</span></p>
+    </aside>
+  </div>
+</main>
+{% endblock %}

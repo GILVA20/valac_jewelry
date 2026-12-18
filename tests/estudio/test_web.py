@@ -69,6 +69,16 @@ def test_panel_uses_store_login(client):
         assert response.status_code == 302 and "/login" in response.headers["Location"]
 
 
+def test_panel_shares_admin_navigation(client):
+    _login(client)
+    html = client.get("/admin/contenido/ruta").get_data(as_text=True)
+    assert "/static/css/admin-workspaces.css" in html
+    assert "/admin/contenido/static/estudio.css" in html
+    assert "cdn.tailwindcss.com" not in html
+    for path in ("/admin/", "/admin/envios/", "/admin/studio/", "/admin/cobranza/"):
+        assert f'href="{path}"' in html
+
+
 def test_non_admin_is_forbidden(client):
     _login(client, "2")
     assert client.get("/admin/contenido/ruta").status_code == 403

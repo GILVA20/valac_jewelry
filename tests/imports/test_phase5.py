@@ -93,6 +93,9 @@ def test_missing_config_shows_setup(monkeypatch):
 
 def test_index_lists_backfill_stones_action_first(client):
     html = client.get("/admin/envios/").get_data(as_text=True)
+    assert "/static/css/admin-workspaces.css" in html
+    for path in ("/admin/", "/admin/contenido/", "/admin/studio/", "/admin/cobranza/"):
+        assert f'href="{path}"' in html
     for tracking in ("385527340823", "385753121814", "22348922"):
         assert tracking in html
     assert html.index("385753121814") < html.index("22348922")  # acción antes que entregada

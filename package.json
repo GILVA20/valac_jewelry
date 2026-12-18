@@ -5,7 +5,8 @@
   "scripts": {
     "build-css": "tailwindcss -i ./static/css/styles.css -o ./static/css/output.css --minify",
     "build-css-estudio": "tailwindcss -c ./valac_estudio/web/tailwind.config.js -i ./valac_estudio/web/static/estudio.src.css -o ./valac_estudio/web/static/estudio.css --minify",
-    "watch-css": "tailwindcss -i ./static/css/styles.css -o ./static/css/output.css --watch"
+    "watch-css": "tailwindcss -i ./static/css/styles.css -o ./static/css/output.css --watch",
+    "build-estudio-css": "tailwindcss -c ./tailwind.estudio.config.js -i ./valac_estudio/web/estudio.css -o ./static/css/estudio.css --minify"
   },
   "repository": {
     "type": "git",
@@ -35,7 +36,6 @@
     "braces": "^3.0.3",
     "browserslist": "^4.24.4",
     "camelcase-css": "^2.0.1",
-    "caniuse-lite": "^1.0.30001695",
     "chokidar": "^3.6.0",
     "color-convert": "^2.0.1",
     "color-name": "^1.1.4",

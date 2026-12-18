@@ -1,0 +1,571 @@
+:root {
+  --valac-gold: #d5a300;
+  --valac-gold-hover: #b38f00;
+  --valac-ink: #424242;
+  --valac-muted: #77736b;
+  --valac-canvas: #f7f7f7;
+  --valac-surface: #fff;
+  --valac-line: #e8e4da;
+}
+
+body {
+  background: var(--valac-canvas);
+  color: var(--valac-ink);
+  font-family: Inter, sans-serif;
+  padding-top: 0;
+}
+
+.valac-admin-bar {
+  background: #171614;
+  color: #e8d4a0;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .14em;
+}
+
+.valac-admin-bar__inner {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 auto;
+  max-width: 1140px;
+  min-height: 34px;
+  padding: 0 15px;
+}
+
+.valac-admin-bar__inner span:last-child {
+  color: #c9c1b4;
+}
+
+.navbar-default {
+  background: var(--valac-surface);
+  background-image: none;
+  border: 0;
+  border-bottom: 1px solid var(--valac-line);
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 0;
+  min-height: 76px;
+}
+
+.valac-admin-brand {
+  color: var(--valac-ink) !important;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 27px;
+  font-weight: 600;
+  height: auto;
+  letter-spacing: -.025em;
+  line-height: 1;
+  padding: 17px 30px 16px 15px;
+}
+
+.valac-admin-brand .valac-admin-brand__detail {
+  color: #8a7959;
+  display: block;
+  font-family: Inter, sans-serif;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: .22em;
+  margin-top: 6px;
+}
+
+.valac-admin-nav > li > a {
+  color: var(--valac-ink) !important;
+  font-weight: 500;
+  padding-bottom: 28px;
+  padding-top: 28px;
+}
+
+.valac-admin-nav > li > a:hover,
+.valac-admin-nav > li.active > a,
+.valac-admin-nav > li.open > a {
+  background: transparent !important;
+  color: var(--valac-gold-hover) !important;
+}
+
+.valac-admin-nav > li.active > a::after {
+  background: var(--valac-gold);
+  bottom: 0;
+  content: "";
+  height: 2px;
+  left: 15px;
+  position: absolute;
+  right: 15px;
+}
+
+.valac-admin-nav .dropdown-menu {
+  border: 1px solid var(--valac-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(35, 29, 12, .1);
+}
+
+.valac-admin-nav .dropdown-menu > li > a {
+  color: var(--valac-ink);
+  padding: 9px 18px;
+}
+
+.valac-admin-nav .dropdown-menu > li > a:hover,
+.valac-admin-nav .dropdown-menu > li > a:focus {
+  background: #fbf7e9;
+  color: var(--valac-gold-hover);
+}
+
+.admin-home {
+  margin: 0 auto;
+  max-width: 1160px;
+  padding: 20px 0 48px;
+}
+
+.admin-home__intro {
+  border-bottom: 1px solid var(--valac-line);
+  margin-bottom: 30px;
+  padding: 10px 0 24px;
+}
+
+.admin-home__eyebrow {
+  color: var(--valac-gold-hover);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  margin: 0 0 8px;
+  text-transform: uppercase;
+}
+
+.admin-home__intro h1,
+.admin-home__section h2 {
+  color: var(--valac-ink);
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 600;
+}
+
+.admin-home__intro h1 {
+  font-size: 38px;
+  margin: 0 0 8px;
+}
+
+.admin-home__intro p:last-child {
+  color: var(--valac-muted);
+  margin: 0;
+}
+
+.admin-home__section {
+  margin: 0 0 28px;
+}
+
+.admin-home__section h2 {
+  border-left: 3px solid var(--valac-gold);
+  font-size: 25px;
+  margin: 0 0 14px;
+  padding-left: 11px;
+}
+
+.admin-home__grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.admin-home__card {
+  background: var(--valac-surface);
+  border: 1px solid var(--valac-line);
+  border-radius: 8px;
+  border-top: 3px solid var(--valac-gold);
+  color: var(--valac-ink);
+  display: block;
+  min-height: 126px;
+  padding: 17px 18px;
+  text-decoration: none !important;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.admin-home__card:hover,
+.admin-home__card:focus {
+  border-color: var(--valac-gold);
+  box-shadow: 0 8px 22px rgba(35, 29, 12, .08);
+  color: var(--valac-ink);
+  transform: translateY(-2px);
+}
+
+.admin-home__card h3 {
+  color: var(--valac-ink);
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.admin-home__card p {
+  color: var(--valac-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.admin-home a:focus-visible {
+  outline: 3px solid var(--valac-gold);
+  outline-offset: 3px;
+}
+
+.admin-overview {
+  margin: 0 auto;
+  max-width: 1140px;
+  padding: 44px 0 64px;
+}
+
+.admin-overview__hero {
+  align-items: center;
+  border-bottom: 1px solid #e6dfd3;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 38px;
+  min-height: 135px;
+  padding: 0 4px 38px;
+}
+
+.admin-overview__eyebrow,
+.admin-overview__label {
+  color: #826c3f;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .19em;
+  margin: 0 0 14px;
+}
+
+.admin-overview__eyebrow span {
+  color: #a8863b;
+  font-size: 14px;
+  margin-right: 7px;
+}
+
+.admin-overview__hero h1 {
+  color: #292725;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(30px, 3.2vw, 43px);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.17;
+  margin: 0 0 12px;
+}
+
+.admin-overview__subtitle {
+  color: #77736b;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 21px;
+  font-style: italic;
+  margin: 0;
+}
+
+.admin-overview__hero-mark {
+  align-items: center;
+  border: 1px solid #e5d9c0;
+  border-radius: 50%;
+  color: #9c8050;
+  display: flex;
+  flex-direction: column;
+  height: 96px;
+  justify-content: center;
+  margin-right: 28px;
+  width: 96px;
+}
+
+.admin-overview__hero-mark span {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 37px;
+  line-height: 1;
+}
+
+.admin-overview__hero-mark small {
+  font-size: 7px;
+  letter-spacing: .13em;
+  margin-top: 5px;
+}
+
+.admin-overview__layout {
+  align-items: stretch;
+  display: grid;
+  gap: 30px;
+  grid-template-columns: minmax(0, 1fr) 325px;
+}
+
+.admin-overview__section-heading {
+  align-items: end;
+  display: flex;
+  gap: 20px;
+  margin: 4px 0 24px;
+}
+
+.admin-overview__section-heading .admin-overview__label {
+  margin-bottom: 7px;
+}
+
+.admin-overview__section-heading h2,
+.admin-overview__tools h2 {
+  color: #292725;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.admin-overview__heading-line {
+  background: #e6dfd3;
+  flex: 1;
+  height: 1px;
+  margin-bottom: 7px;
+}
+
+.admin-overview__groups {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-overview__group {
+  background: #fff;
+  border: 1px solid #eee9df;
+  min-width: 0;
+  padding: 22px 20px 10px;
+}
+
+.admin-overview__group-heading {
+  align-items: baseline;
+  border-bottom: 1px solid #e9e3d8;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.admin-overview__number {
+  color: #9a7a3a;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 15px;
+}
+
+.admin-overview__group-heading h3 {
+  color: #34312c;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.admin-overview__link {
+  align-items: center;
+  border-bottom: 1px solid #f1eee8;
+  color: #34312c;
+  display: flex;
+  gap: 12px;
+  min-height: 68px;
+  padding: 11px 0;
+  text-decoration: none !important;
+}
+
+.admin-overview__link:last-child {
+  border-bottom: 0;
+}
+
+.admin-overview__icon {
+  align-items: center;
+  background: #f9f6ef;
+  color: #92733b;
+  display: flex;
+  flex: 0 0 35px;
+  height: 35px;
+  justify-content: center;
+  transition: background-color .2s ease;
+}
+
+.admin-overview__icon svg {
+  height: 20px;
+  width: 20px;
+}
+
+.admin-overview__link-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-overview__link-copy strong {
+  color: #34312c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-overview__link-copy > span {
+  color: #726d64;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.admin-overview__arrow {
+  color: #a8926a;
+  font-size: 15px;
+  transition: transform .2s ease;
+}
+
+.admin-overview__link:hover .admin-overview__icon {
+  background: #f1e7d2;
+}
+
+.admin-overview__link:hover .admin-overview__arrow {
+  transform: translate(2px, -2px);
+}
+
+.admin-overview__link:focus-visible {
+  outline: 3px solid var(--valac-gold);
+  outline-offset: 2px;
+}
+
+.admin-overview__tools {
+  background: #24221f;
+  color: #f6f1e8;
+  padding: 28px 25px 22px;
+}
+
+.admin-overview__tools .admin-overview__label {
+  color: #ddcba2;
+  font-size: 9px;
+  margin-bottom: 12px;
+}
+
+.admin-overview__tools h2 {
+  color: #fff;
+  font-size: 27px;
+  max-width: 220px;
+}
+
+.admin-overview__gold {
+  color: #d5a300;
+}
+
+.admin-overview__tools-intro {
+  color: #d0c8ba;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 10px 0 20px;
+}
+
+.admin-overview__tools-list {
+  border-top: 1px solid #5a5348;
+}
+
+.admin-overview__tools .admin-overview__link {
+  border-color: #514a3f;
+  min-height: 70px;
+}
+
+.admin-overview__tools .admin-overview__icon {
+  background: #363128;
+  color: #e0c58a;
+}
+
+.admin-overview__tools .admin-overview__link:hover .admin-overview__icon {
+  background: #504332;
+}
+
+.admin-overview__tools .admin-overview__link-copy strong {
+  color: #fff;
+}
+
+.admin-overview__tools .admin-overview__link-copy > span {
+  color: #ded7ca;
+}
+
+.admin-overview__tools .admin-overview__arrow {
+  color: #dec38a;
+}
+
+.admin-overview__signature {
+  border-top: 1px solid #514a3f;
+  color: #d0c8ba;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 16px;
+  font-style: italic;
+  margin: 8px 0 0;
+  padding-top: 18px;
+}
+
+.admin-overview__signature span {
+  color: #d7ba78;
+  float: right;
+  font-style: normal;
+}
+
+@media (max-width: 991px) {
+  .admin-overview__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  .valac-admin-brand {
+    padding-right: 10px;
+  }
+
+  .valac-admin-nav > li > a {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+@media (max-width: 767px) {
+  .valac-admin-bar__inner {
+    min-height: 30px;
+  }
+
+  .valac-admin-brand {
+    font-size: 24px;
+    padding-top: 13px;
+  }
+
+  .navbar-default {
+    min-height: 66px;
+  }
+
+  .valac-admin-nav > li > a {
+    padding-bottom: 12px;
+    padding-top: 12px;
+  }
+
+  .admin-overview {
+    padding: 30px 0 48px;
+  }
+
+  .admin-overview__hero {
+    margin-bottom: 30px;
+    min-height: 0;
+    padding-bottom: 28px;
+  }
+
+  .admin-overview__hero-mark {
+    display: none;
+  }
+
+  .admin-overview__groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-overview__tools {
+    padding: 26px 22px 20px;
+  }
+
+  .admin-home {
+    padding-top: 8px;
+  }
+
+  .admin-home__intro h1 {
+    font-size: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-home__card,
+  .admin-overview__icon,
+  .admin-overview__arrow {
+    transition: none;
+  }
+}

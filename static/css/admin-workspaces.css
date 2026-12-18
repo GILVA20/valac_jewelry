@@ -1,0 +1,75 @@
+:root {
+  --valac-gold: #d5a300;
+  --valac-gold-ink: #795b00;
+  --valac-ink: #424242;
+  --valac-canvas: #f7f7f7;
+  --valac-line: #e8e4da;
+}
+
+.valac-workspace-header {
+  background: #fff;
+  border-bottom: 1px solid var(--valac-line);
+  color: var(--valac-ink);
+  display: block;
+  padding: 0;
+}
+
+.valac-workspace-header::before {
+  background: #171614;
+  color: #e8d4a0;
+  content: "VALAC JOYAS  ·  PANEL DE ADMINISTRACIÓN";
+  display: block;
+  font: 500 10px/34px Inter, sans-serif;
+  letter-spacing: .14em;
+  padding: 0 max(1rem, calc((100% - 1128px) / 2));
+}
+
+.valac-workspace-header__inner {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
+  margin: 0 auto;
+  max-width: 1160px;
+  padding: .8rem 1rem;
+}
+
+.valac-workspace-header .valac-workspace-brand {
+  color: var(--valac-ink);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  text-decoration: none;
+}
+
+.valac-workspace-brand span {
+  color: inherit;
+}
+
+.valac-workspace-nav {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+}
+
+.valac-workspace-header .valac-workspace-nav a {
+  color: var(--valac-ink);
+  font-family: Inter, sans-serif;
+  font-size: .85rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.valac-workspace-header .valac-workspace-nav a:hover,
+.valac-workspace-header .valac-workspace-nav a[aria-current="page"] {
+  color: var(--valac-gold-ink);
+  text-decoration: underline;
+  text-underline-offset: .3em;
+}
+
+.valac-workspace-header a:focus-visible {
+  outline: 3px solid var(--valac-gold);
+  outline-offset: 3px;
+}

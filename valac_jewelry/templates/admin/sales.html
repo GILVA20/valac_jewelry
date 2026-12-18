@@ -1,0 +1,21 @@
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<main class="admin-home">
+  <header class="admin-home__intro">
+    <p class="admin-home__eyebrow">Operación · Integración pendiente</p>
+    <h1>Ventas</h1>
+    <p>Esta sección aún no está conectada a datos de ventas. No se muestran cifras simuladas.</p>
+  </header>
+  <div class="admin-home__grid">
+    <a class="admin-home__card" href="{{ url_for('admin_orders.index') }}">
+      <h3>Órdenes</h3>
+      <p>Consulta los pedidos de la tienda.</p>
+    </a>
+    <a class="admin-home__card" href="/admin/cobranza/">
+      <h3>VALAC Cobranza</h3>
+      <p>Consulta las ventas gestionadas en cobranza.</p>
+    </a>
+  </div>
+</main>
+{% endblock %}

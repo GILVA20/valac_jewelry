@@ -1,14 +1,67 @@
 {% extends admin_base_template %}
-{% import 'admin/layout.html' as layout with context %}
+
+{% block title %}{{ admin_view.name }} · VALAC Joyas{% endblock %}
+
+{% block head_css %}
+  {{ super() }}
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/admin-experience.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block page_body %}
+  <div class="valac-admin-bar">
+    <div class="valac-admin-bar__inner">
+      <span>VALAC JOYAS</span>
+      <span>PANEL DE ADMINISTRACIÓN</span>
+    </div>
+  </div>
+  {{ super() }}
+{% endblock %}
+
+{% block brand %}
+  <a class="navbar-brand valac-admin-brand" href="{{ url_for('admin.index') }}">VALAC Joyas<span class="valac-admin-brand__detail">ADMINISTRACIÓN</span></a>
+{% endblock %}
 
 {% block main_menu %}
-<ul class="nav navbar-nav">
-  {{ layout.menu() }}
-  <li{% if request.path.startswith('/admin/studio') %} class="active"{% endif %}>
-    <a href="/admin/studio/">VALAC Studio</a>
+<ul class="nav navbar-nav valac-admin-nav">
+  <li{% if request.path.rstrip('/') == '/admin' %} class="active"{% endif %}>
+    <a href="{{ url_for('admin.index') }}">Inicio</a>
   </li>
-  <li{% if request.path.startswith('/admin/cobranza') %} class="active"{% endif %}>
-    <a href="/admin/cobranza/">VALAC Cobranza</a>
+  <li class="dropdown{% if request.path.startswith('/admin/supabase_products') or request.path.startswith('/admin/bulk_upload') %} active{% endif %}">
+    <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Catálogo <span class="caret"></span></a>
+    <ul class="dropdown-menu">
+      <li><a href="{{ url_for('supabase_products.index') }}">Productos</a></li>
+      <li><a href="{{ url_for('bulk_upload.index') }}">Carga masiva</a></li>
+    </ul>
+  </li>
+  <li class="dropdown{% if request.path.startswith('/admin/admin_orders') or request.path.startswith('/admin/sales') or request.path.startswith('/admin/payments') or request.path.startswith('/admin/reports') or request.path.startswith('/admin/analytics') %} active{% endif %}">
+    <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Operación <span class="caret"></span></a>
+    <ul class="dropdown-menu">
+      <li><a href="{{ url_for('admin_orders.index') }}">Órdenes</a></li>
+      <li><a href="{{ url_for('sales.index') }}">Ventas</a></li>
+      <li><a href="{{ url_for('payments.index') }}">Pagos y cobranza</a></li>
+      <li><a href="{{ url_for('reports.index') }}">Reportes</a></li>
+      <li><a href="{{ url_for('analytics.index') }}">Analytics</a></li>
+    </ul>
+  </li>
+  <li class="dropdown{% if request.path.startswith('/admin/admin_coupons') or request.path.startswith('/admin/admin_reviews') or request.path.startswith('/admin/admin_promo') %} active{% endif %}">
+    <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Marketing <span class="caret"></span></a>
+    <ul class="dropdown-menu">
+      <li><a href="{{ url_for('admin_coupons.index') }}">Cupones</a></li>
+      <li><a href="{{ url_for('admin_reviews.index') }}">Reseñas</a></li>
+      <li><a href="{{ url_for('admin_promo.index') }}">Promociones</a></li>
+    </ul>
+  </li>
+  <li class="dropdown{% if request.path.startswith('/admin/studio') or request.path.startswith('/admin/cobranza') or request.path.startswith('/admin/envios') or request.path.startswith('/admin/contenido') %} active{% endif %}">
+    <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Herramientas <span class="caret"></span></a>
+    <ul class="dropdown-menu">
+      <li><a href="/admin/studio/">VALAC Studio</a></li>
+      <li><a href="/admin/cobranza/">VALAC Cobranza</a></li>
+      <li><a href="/admin/envios/">Envíos de diamantes</a></li>
+      <li><a href="/admin/contenido/">Contenido Instagram</a></li>
+    </ul>
   </li>
 </ul>
 {% endblock %}
+
+{% block menu_links %}{% endblock %}

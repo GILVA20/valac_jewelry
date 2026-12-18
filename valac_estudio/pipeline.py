@@ -8,6 +8,7 @@ from typing import Any
 
 from . import progress, prompts
 from .catalog import catalog_context, ensure_notes
+from .commercial import SeasonalLinter, objective_for, route_warning
 from .knowledge import caption_formats, scene_bank
 from .lint import Linter, client_fields, fold, get_path, set_path
 from .llm import Provider
@@ -158,6 +159,8 @@ def build_context(services: Any, knowledge: Any, day: date) -> dict[str, Any]:
         "es_domingo": day.weekday() == 6,
         "hora_publicacion_default": services.cfg.publish_time_default,
         "ruta_fuente": knowledge.ruta_source,
+        "objetivo_comercial": objective_for(day),
+        "ruta_advertencia": route_warning(knowledge.ruta, day, knowledge.ruta_source),
         "historial_7_dias": [
             {"fecha": p.date.isoformat(), "pilar": p.pillar, "formato_caption": p.caption_format, "escena": p.scene,
              "palabra_clave": p.keyword, "puntaje": p.score}
@@ -331,13 +334,16 @@ def _score(value: Any) -> int:
         return 0
 
 
-def apply_review(pkg: dict[str, Any], review: dict[str, Any], linter: Linter) -> dict[str, Any]:
+def apply_review(pkg: dict[str, Any], review: dict[str, Any], linter: Any) -> dict[str, Any]:
     """Aplica las correcciones de Gemini si reprobó. Un texto que rompe el Manual de copy no se aplica."""
     raw = review.get("scores") if isinstance(review.get("scores"), dict) else {}
     scores = {k: _score(raw.get(k)) for k in REVIEW_KEYS}
-    passed = all(v >= REVIEW_PASS for v in scores.values())
+    raw_checks = review.get("checks") if isinstance(review.get("checks"), dict) else {}
+    checks = {str(k)[:40]: v for k, v in raw_checks.items() if isinstance(v, bool)}
+    failed_checks = [k for k, v in checks.items() if not v]
+    passed = all(v >= REVIEW_PASS for v in scores.values()) and not failed_checks
     summary: dict[str, Any] = {"scores": scores, "passed": passed, "notes": str(review.get("notes") or "")[:1200],
-                               "changed": [], "before": {}, "rejected": []}
+                               "changed": [], "before": {}, "rejected": [], "checks": checks}
     if passed:
         return summary
     current = client_fields(pkg)
@@ -376,13 +382,14 @@ def apply_review(pkg: dict[str, Any], review: dict[str, Any], linter: Linter) ->
 
 
 def marketing_review(services: Any, knowledge: Any, winner: dict[str, Any], pkg: dict[str, Any],
-                     linter: Linter) -> tuple[dict[str, Any] | None, list[str]]:
+                     linter: Any, ctx: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, list[str]]:
+    ctx = ctx or {}
     model = services.llm.reviewer_model
     label = f"Revisión de marketing con Gemini ({model})"
     progress.step("marketing", label, "¿se ve IA?, ¿se siente?, ¿vende?")
     try:
         review = services.llm.review_json(prompts.reviewer_system(knowledge),
-                                          prompts.review_user(winner, pkg, client_fields(pkg)))
+                                          prompts.review_user(winner, pkg, client_fields(pkg), ctx.get("objetivo_comercial")))
     except Exception as exc:
         if isinstance(exc, (TypeError, AttributeError, KeyError)):
             raise
@@ -398,6 +405,9 @@ def marketing_review(services: Any, knowledge: Any, winner: dict[str, Any], pkg:
     else:
         progress.done("marketing", f"corrigió {len(summary['changed'])} cosa(s) · {scores}")
     warnings = [f"Gemini no aplicó {r}" for r in summary["rejected"]]
+    failed = [k for k, v in summary["checks"].items() if not v]
+    if failed and not summary["changed"]:
+        warnings.append(f"Gemini marcó fallas comerciales ({', '.join(failed)}) sin una corrección aplicable")
     return summary, warnings
 
 
@@ -458,8 +468,10 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
     progress.done("paquete")
 
     warnings += write_video_prompts(services, knowledge, winner, pkg)
-    linter = Linter(knowledge.copy)
-    review, review_warnings = marketing_review(services, knowledge, winner, pkg, linter)
+    linter = SeasonalLinter(Linter(knowledge.copy), day)
+    if ctx["ruta_advertencia"]:
+        warnings.append(ctx["ruta_advertencia"])
+    review, review_warnings = marketing_review(services, knowledge, winner, pkg, linter, ctx)
     warnings += review_warnings
 
     progress.step("lint", "Revisando reglas de copy (precio, lista negra, exclamaciones, emojis)")
@@ -471,7 +483,8 @@ def generate(services: Any, day: date, *, force: bool = False) -> PackageRec:
                       f"corrigiendo {len(violations)} problema(s), intento {attempts}")
         bad = sorted({v.field for v in violations})
         fields = {f: get_path(pkg, f) for f in bad}
-        fixed = budget.json(system, prompts.correction_user(fields, [str(v) for v in violations]), "correction")
+        fixed = budget.json(system, prompts.correction_user(fields, [str(v) for v in violations], ctx["objetivo_comercial"]),
+                           "correction")
         for field_name, text in (fixed.get("fields") or {}).items():
             if field_name in fields and isinstance(text, str) and text.strip():
                 set_path(pkg, field_name, text.strip())

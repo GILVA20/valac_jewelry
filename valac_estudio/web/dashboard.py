@@ -27,6 +27,7 @@ from flask_login import current_user
 
 from valac_estudio import images
 from valac_estudio.blocks import package_blocks
+from valac_estudio.commercial import route_warning
 from valac_estudio.config import Config, ConfigError
 from valac_estudio.daily import run_daily
 from valac_estudio.knowledge import FILES, RUTA_SETTING_KEY, read_file
@@ -221,8 +222,10 @@ def route() -> Any:
             repo.set_setting(DM_TIMES_KEY, dm_times[:60])
         return redirect(url_for("estudio.route"))
     custom = repo.get_setting(RUTA_SETTING_KEY)
+    ruta_text = custom or read_file(services.cfg.knowledge_dir, "ruta")
     return render_template(
-        "estudio/ruta.html", ruta=custom or read_file(services.cfg.knowledge_dir, "ruta"), is_custom=bool(custom),
+        "estudio/ruta.html", ruta=ruta_text, is_custom=bool(custom),
+        stale_warning=route_warning(ruta_text, services.cfg.today(), "settings" if custom else "default"),
         dm_times=repo.get_setting(DM_TIMES_KEY) or services.cfg.dm_check_times, default_name=FILES["ruta"],
     )
 

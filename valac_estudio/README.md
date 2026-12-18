@@ -38,6 +38,28 @@ Los botones **Enviar por WhatsApp** también aparecen en el panel, en cualquier 
 
 Para conectar otro canal, crea una clase con `requires_template` y `send(body) -> dict` en [whatsapp.py](whatsapp.py). Opcionalmente agrega `send_package(...)` para mandar el paquete de una vez y `notify(text)` para los avisos. Luego regístrala en `build_transport`.
 
+## Captions de temporada (diciembre y enero)
+
+El objetivo comercial sale de la **fecha del paquete** (no del reloj) en [commercial.py](commercial.py):
+
+- **Diciembre** (1–24 y 27–31): pedida de fin de año, con CTA obligatorio. **25–26 dic**: pausa de Navidad, sin CTA (regla de la ruta).
+- **Enero**: planear la pedida del 14 de febrero y consultar tiempos, con CTA obligatorio.
+- **Otros meses**: sin objetivo, comportamiento de siempre.
+
+El caption se centra en la pareja y la emoción de la pedida, y cierra con una acción (DM/WhatsApp para consultar disponibilidad y tiempos, o cita privada). Nunca promete disponibilidad, entrega ni fechas: eso no está en el contexto real.
+
+**Cómo se valida:** `SeasonalLinter` revisa por código (heurísticas de texto) foco en la pedida, CTA accionable, fecha correcta y promesas no verificadas; lo que falle entra al ciclo de corrección existente y, si no se arregla, queda como aviso en el paquete. Gemini revisa a Claude como vendedor (`checks`: pedida_pareja, cta_concreto, fecha_correcta, suena_humano, sin_promesas); sus reescrituras solo se aplican si pasan el mismo lint. Son filtros, no garantía de calidad: `suena_humano` y la emoción dependen del juicio del modelo y de tu revisión.
+
+**Ruta del mes editable:** `settings('ruta_mes')` (admin `/admin/contenido/ruta` o "Ruta del mes:" por WhatsApp) **reemplaza por completo** a `knowledge/5_ruta_default.md`. Si su encabezado nombra otro mes/año que el del paquete, el panel y el paquete muestran una advertencia. **Acción manual en producción:** revisa la ruta guardada y actualízala (o bórrala para volver a la por defecto) al cambiar de mes; el código no toca ese dato. La ruta por defecto actual es de diciembre 2026: para enero hay que actualizarla.
+
+**Ejemplos editoriales de referencia** (escritos a mano; NO son salida validada de Gemini ni de Claude, no se ejecutó ningún proveedor real):
+
+- Diciembre: «Tenía la caja en el saco desde las cuatro y ensayó cuatro veces cómo pedirle que se case con él. Ella todavía no sabe que esta noche cambia todo. Si vas a dar el paso este diciembre, escríbenos por DM y consulta disponibilidad y tiempos.»
+- Enero: «Febrero todavía parece lejos, pero la pedida del 14 se prepara ahora. Escríbenos por WhatsApp, consulta tiempos o agenda una cita privada para diseñar su anillo.»
+- Diciembre (cita): «Hay una pregunta que lleva meses esperando salir. Si este fin de año es el momento, escríbenos PEDIDA y te contamos qué piezas puedes ver y en qué tiempos.»
+
+Segunda opinión comercial de Gemini: no se solicitó (requiere autorización y modelo de pago).
+
 ## Pruebas
 
 El panel usa un CSS compilado propio (`valac_estudio/web/static/estudio.css`, mismos colores y tipografías que valacjoyas.com) en vez de Tailwind por CDN. Si cambias clases en los templates, recompílalo y commitéalo (Heroku no corre Node):

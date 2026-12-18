@@ -32,4 +32,7 @@ PAUTA
 Cada domingo, el reel con mejor relación DMs/vistas va a Juan como anuncio, con su palabra clave.
 
 PENDIENTE DE CONFIRMAR POR GIL
-Fecha límite real de entrega para Navidad (Vitrina y a medida) · si sigue el ajuste de talla gratis · tarjeta "Regala la cita".
+Fecha límite real de entrega para Navidad (Vitrina y a medida) · si sigue el ajuste de talla gratis · tarjeta "Regala la cita". Mientras no estén confirmados, ningún texto promete entrega, fechas ni disponibilidad: invita a consultar disponibilidad y tiempos.
+
+PRECEDENCIA
+El 'objetivo_comercial' que calcula el código según la fecha del paquete define el CTA del caption (diciembre: pedida de fin de año; enero: planear la pedida del 14 de febrero). Esta ruta define fase, miedo, idea y palabra clave. Si esta ruta (o la guardada en el admin) es de otro mes, el paquete sale con una advertencia: actualízala en el admin.

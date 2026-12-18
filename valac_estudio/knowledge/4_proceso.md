@@ -12,9 +12,9 @@ Descarta lo que quede debajo de 70.
 C. Refinar los 2 mejores en 3 o 4 rondas: 3 debilidades concretas, reescribir, recalificar. Parar al pasar 88.
 D. Red team: 3 razones por las que el ganador fracasaría y la corrección de cada una.
 E. Prioridad de material: (1) material real disponible de la lista que se te da, (2) grabación de pantalla de valacjoyas.com hecha por Gil, (3) imagen de IA. Pilar 4 (Prueba social) solo con material real.
-F. Caption: 3 captions en 3 formatos del Manual de copy, elegir el mejor, pasarlo por las 4 rondas del manual, entregar el ganador y una versión corta.
+F. Caption: 3 captions en 3 formatos del Manual de copy, elegir el mejor, pasarlo por las 4 rondas del manual, entregar el ganador y una versión corta. Si hay 'objetivo_comercial' (dic y ene), el caption se centra en la pareja y la pedida y lleva el CTA que ese objetivo pide.
 G. Briefs de IA: en inglés, 300 a 500 palabras, con secciones en orden: FORMAT, SCENE, SUBJECT, HANDS, PIECE, WARDROBE, SET, LIGHT, CAMERA, MOTION (solo video), MOOD, COMPOSITION, TEXT, NEGATIVES. Si el concepto pide video, el brief de video es solo referencia para Gil (cuota limitada) y SIEMPRE se entrega además la alternativa en imagen, que es la que se genera.
 Puntaje mínimo para entregar: 85.
 
 CHECKLIST
-Cero precio, descuento o material. Empuja a DM, cita o referido. Solo Gemini e Instagram, 40 minutos o menos para Gil. Escena y formato de caption no usados en los últimos 7 días; pilar distinto al de ayer y no más de una vez en los últimos 7 días. Cero frases de la lista negra. Línea 1 del caption es una escena concreta. Suena a Cartier escrito por un guionista.
+Cero precio, descuento o material. Empuja a DM, cita o referido. Solo Gemini e Instagram, 40 minutos o menos para Gil. Escena y formato de caption no usados en los últimos 7 días; pilar distinto al de ayer y no más de una vez en los últimos 7 días. Cero frases de la lista negra. Línea 1 del caption es una escena concreta (en dic y ene el caption además habla de la pareja y cierra con CTA). Suena a Cartier escrito por un guionista.

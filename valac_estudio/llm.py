@@ -256,6 +256,41 @@ NEON_CAPTION = (
     "Cita privada — link en perfil."
 )
 
+# Captions de referencia del doble de pruebas para fechas con objetivo comercial (originales, no salida de Gemini).
+SEASONAL_CAPTIONS: dict[str, str] = {
+    "diciembre": (
+        "Él no había probado bocado desde las cuatro de la tarde.\n"
+        "Lleva semanas ensayando cómo pedirle que se case con él, y ella solo nota que hoy no se despega de su mano.\n"
+        "Si este diciembre vas a dar el paso, escríbenos por DM y consulta disponibilidad y tiempos, "
+        "o agenda una cita privada para diseñar el anillo."
+    ),
+    "enero": (
+        "Ella cree que febrero será una cena cualquiera.\n"
+        "Él ya sabe cómo quiere pedirle que se case con él el 14 de febrero y prefiere decidirlo con calma.\n"
+        "Escríbenos por WhatsApp para consultar tiempos y agendar una cita privada con anticipación."
+    ),
+}
+
+
+NEON_SEASONAL_CAPTIONS: dict[str, str] = {
+    "diciembre": (
+        "Tenía la caja en el saco desde las cuatro y ensayó cuatro veces cómo pedirle que se case con él.\n"
+        "Ella todavía no sabe que esta noche cambia todo.\n"
+        "Si vas a dar el paso este diciembre, escríbenos por WhatsApp y consulta disponibilidad y tiempos."
+    ),
+    "enero": (
+        "Febrero todavía parece lejos, pero la pedida del 14 se prepara ahora.\n"
+        "Ella lo notaría todo; él quiere que el momento salga sin prisa.\n"
+        "Escríbenos por DM y consulta tiempos, o agenda una cita privada."
+    ),
+}
+
+
+def _seasonal(objective: dict[str, Any] | None, base: str, table: dict[str, str] | None = None) -> str:
+    if objective and objective.get("cta_obligatorio"):
+        return (table or SEASONAL_CAPTIONS)[objective["temporada"]]
+    return base
+
 
 def _fake_brief(slot: str, aspect: str) -> str:
     sections = [
@@ -308,7 +343,8 @@ class FakeProvider(Provider):
         return {
             "scores": {"realismo": 6, "emocion": 8, "venta": 5, "biblia": 9},
             "notes": "El caption explicaba en vez de hacer sentir y la luz del feed se leía de render.",
-            "fields": {"post.caption": NEON_CAPTION, "stories.2.text": "Escribe TALLA. Lo resolvemos sin que ella lo sepa.",
+            "fields": {"post.caption": _seasonal(ctx.get("objetivo_comercial"), NEON_CAPTION, NEON_SEASONAL_CAPTIONS),
+                       "stories.2.text": "Escribe TALLA. Lo resolvemos sin que ella lo sepa.",
                        "campo.inventado": "no se aplica"},
             "briefs": {slot: _fake_brief(slot, "neon") + " Candid, unposed, caught between moments."
                        for slot in (ctx.get("briefs") or {})},
@@ -323,7 +359,10 @@ class FakeProvider(Provider):
         if schema_hint == "package":
             return self._package(ctx)
         if schema_hint == "correction":
-            return {"fields": {k: "Sacó la caja del saco antes del brindis." for k in ctx.get("campos", {})}}
+            objective = ctx.get("objetivo_comercial")
+            return {"fields": {k: _seasonal(objective, "Sacó la caja del saco antes del brindis.")
+                               if k in ("post.caption", "caption") else "Sacó la caja del saco antes del brindis."
+                               for k in ctx.get("campos", {})}}
         if schema_hint == "weekly":
             return self._weekly(ctx)
         raise LLMError(f"FakeProvider no conoce la forma '{schema_hint}'")
@@ -446,7 +485,7 @@ class FakeProvider(Provider):
                 "on_screen_text": "Nadie se tiene que enterar.",
                 "on_screen_seconds": "0–3 s",
                 "music": "piano lento, instrumental",
-                "caption": FAKE_CAPTION,
+                "caption": _seasonal(ctx.get("objetivo_comercial"), FAKE_CAPTION),
                 "caption_short": "Sacó la caja del saco antes del brindis.\nCita privada — link en perfil.",
                 "hashtags": ["#valacjoyas", "#anillodecompromiso", "#sanpedrogarzagarcia"],
                 "alt_text": "Mano de hombre sacando una caja azul del saco junto a una mesa con copas.",

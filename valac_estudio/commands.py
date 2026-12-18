@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from . import images, prompts
+from .commercial import SeasonalLinter, objective_for
 from .daily import run_daily
 from .dates import parse_date_es
 from .knowledge import RUTA_SETTING_KEY
@@ -129,11 +130,12 @@ def adjustment_line(views: int | None, dms: int | None, appointments: int | None
     return None
 
 
-def _send_copy(services: Any, label: str, text: str, linter: Linter | None, field_name: str, system: str) -> None:
+def _send_copy(services: Any, label: str, text: str, linter: Any, field_name: str, system: str) -> None:
     if linter is not None:
         violations = linter.lint_text(field_name, text)
         if violations:
-            fix = prompts.correction_user({field_name: text}, [str(v) for v in violations])
+            fix = prompts.correction_user({field_name: text}, [str(v) for v in violations],
+                                          getattr(linter, "objective", None))
             text = services.llm.generate_text(system, fix + "\n\nDevuelve solo el texto corregido, sin JSON.")
             violations = linter.lint_text(field_name, text)
         if violations:
@@ -223,8 +225,11 @@ def _free_text(task: str, label: str, lint_field: str | None) -> Callable[[Any, 
             return "sin texto"
         knowledge = services.knowledge()
         system = prompts.system_prompt(knowledge, json_mode=False)
-        text = services.llm.generate_text(system, prompts.free_text_user(task, cmd.args["text"]))
-        linter = Linter(knowledge.copy) if lint_field else None
+        # Sin fecha en el texto no hay objetivo estacional: nunca se usa el reloj del servidor para adivinarlo.
+        day = parse_date_es(cmd.args["text"], services.cfg.today()) if task == "caption" else None
+        text = services.llm.generate_text(
+            system, prompts.free_text_user(task, cmd.args["text"], objective_for(day) if day else None))
+        linter = (SeasonalLinter(Linter(knowledge.copy), day) if day else Linter(knowledge.copy)) if lint_field else None
         _send_copy(services, label, text, linter, lint_field or task, system)
         return f"{task} enviado"
 

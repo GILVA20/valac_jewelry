@@ -8,7 +8,7 @@ import pytest
 from valac_estudio import images, pipeline
 from valac_estudio.blocks import package_blocks
 from valac_estudio.knowledge import KnowledgeError, image_check_additions
-from valac_estudio.llm import NEON_CAPTION, FakeProvider, HybridProvider
+from valac_estudio.llm import NEON_CAPTION, NEON_SEASONAL_CAPTIONS, FakeProvider, HybridProvider
 from valac_estudio.whatsapp import GEMINI_CHAT_URL, render_package_email
 
 pytestmark = pytest.mark.unit
@@ -42,10 +42,10 @@ def test_neon_rejects_and_its_rewrites_are_applied_before_the_images(services):
     data = package.data
     review = data["review"]
     assert not review["passed"] and review["scores"]["venta"] == 5
-    assert data["package"]["post"]["caption"] == NEON_CAPTION
+    assert data["package"]["post"]["caption"] == NEON_SEASONAL_CAPTIONS["diciembre"]  # DAY es diciembre: Neon reescribe con CTA
     assert data["package"]["stories"][2]["text"].startswith("Escribe TALLA. Lo resolvemos")
     assert "campo.inventado" not in review["changed"]  # solo rutas de textos que existen
-    assert review["before"]["post.caption"] != NEON_CAPTION  # se guarda lo que escribió Claude
+    assert review["before"]["post.caption"] != NEON_SEASONAL_CAPTIONS["diciembre"]  # se guarda lo que escribió Claude
     ai_slots = [b["slot"] for b in data["package"]["briefs"] if b["source"] == "ai"]
     assert {f"brief.{s}" for s in ai_slots} <= set(review["changed"])
 

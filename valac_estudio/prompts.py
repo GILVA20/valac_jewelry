@@ -15,7 +15,8 @@ PERSONA = (
 
 PRIORITY_NOTE = (
     "Si dos reglas chocan, gana la de mayor prioridad en este orden: 5_ruta (campaña del mes) > 2_copy > "
-    "3_biblia > 4_proceso > 1_marca."
+    "3_biblia > 4_proceso > 1_marca. Excepción: si el contexto trae 'objetivo_comercial', ese objetivo define el "
+    "enfoque y el CTA del caption sobre el cierre sobrio de 2_copy, sin romper ninguna regla de marca."
 )
 
 SHAPES: dict[str, str] = {
@@ -32,6 +33,7 @@ SHAPES: dict[str, str] = {
  "weekly": null | {"summary": str, "winner_of_week": str, "adjustment": str, "juan_piece": {"package_date": "YYYY-MM-DD", "caption": str, "keyword": str}, "focus_next_week": str}}""",
     "correction": """{"fields": {"<ruta del campo>": "<texto reescrito>"}}""",
     "review": """{"scores": {"realismo": int, "emocion": int, "venta": int, "biblia": int},
+ "checks": {"pedida_pareja": bool, "cta_concreto": bool, "fecha_correcta": bool, "suena_humano": bool, "sin_promesas": bool},
  "notes": str,
  "fields": {"<ruta del campo al cliente>": "<texto reescrito>"},
  "briefs": {"<slot>": "<brief_en reescrito>"},
@@ -51,13 +53,60 @@ def system_prompt(knowledge: Knowledge, json_mode: bool = True) -> str:
     return "\n\n".join(blocks)
 
 
+def objective_block(objective: dict[str, Any] | None) -> str:
+    """Objetivo comercial de la fecha del paquete (commercial.objective_for), en texto para el prompt."""
+    if not objective:
+        return ""
+    rules = "\n".join(f"- {r}" for r in objective["no_hacer"])
+    cta = (f"CTA obligatorio en el caption, explícito y natural: {objective['cta']}\n"
+           if objective["cta_obligatorio"] else "Esta fecha NO lleva CTA ni venta.\n")
+    return (
+        f"OBJETIVO COMERCIAL DE LA FECHA ({objective['temporada']}): {objective['objetivo']}\n"
+        f"Enfoque: {objective['enfoque']}\n{cta}Prohibido:\n{rules}"
+    )
+
+
+def caption_rules(objective: dict[str, Any] | None) -> str:
+    if objective and objective["cta_obligatorio"]:
+        return (
+            "CAPTION (rige el objetivo comercial de la fecha; en esta fecha manda sobre el cierre sobrio de 2_copy): "
+            "escribe 3 captions con enfoques distintos (por ejemplo: él antes de pedirlo, ella sin saber lo que "
+            "viene, el instante que van a vivir juntos), elige el más convincente para la fecha y pásalo por las 4 "
+            "rondas. El caption ganador, en post.caption: (1) habla de la pedida y de la pareja y hace sentir algo; "
+            "la escena visual puede abrirlo o acompañarlo, pero no es todo el caption; (2) cierra con un CTA "
+            "explícito y natural de 1 o 2 líneas que diga qué hacer (escribir por DM o WhatsApp, consultar "
+            "disponibilidad y tiempos, o agendar cita privada); la palabra clave puede ir en mayúsculas si aclara; "
+            "(3) no promete disponibilidad, entrega, fechas ni stock; (4) suena a una persona, sin presión artificial. "
+            "Cero exclamaciones, 0 o 1 emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni "
+            "materiales, cero lista negra. caption_short conserva la emoción y el CTA.\n"
+        )
+    if objective:
+        return (
+            "CAPTION: emoción pura de la pareja y el momento, sin invitación comercial ni CTA (pausa de Navidad). "
+            "Cero exclamaciones, 0 o 1 emoji, nunca precio ni promesas, cero lista negra.\n"
+        )
+    return (
+        "CAPTION: aplica el Manual de copy (2_copy): escribe 3 captions en 3 formatos, elige el mejor (debe ser "
+        "el winner.caption_format), pásalo por las 4 rondas y entrega solo el ganador en post.caption más una "
+        "versión corta. Línea 1 = escena concreta. Cierre sobrio sin palabra clave. Cero exclamaciones, 0 o 1 "
+        "emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni materiales, cero lista negra.\n"
+    )
+
+
 def curation_user(ctx: dict[str, Any]) -> str:
+    objective = objective_block(ctx.get("objetivo_comercial"))
+    focus = (
+        f"{objective}\nLos 5 conceptos parten de la pareja, la pedida y la emoción del momento que están por "
+        "vivir (enfoques distintos); la escena visual acompaña. El ganador es el más convincente para esta fecha.\n"
+        if objective else ""
+    )
     return (
         "Haz el PROCESO DE CURADURÍA COMPLETO de 4_proceso para el post de la fecha indicada: "
         "A) 5 conceptos de pilares, ángulos y formatos distintos; B) jurado con los 6 criterios y sus pesos, "
         "descarta < 70; C) refina los 2 mejores en 3 o 4 rondas hasta pasar 88; D) red team con 3 riesgos y su "
         "corrección; E) prioridad de material: material real de clientas (material_real_sin_usar) > foto de la "
         "tienda (catalogo, solo pilares pieza o web_vitrina) > grabación de pantalla de valacjoyas.com > IA.\n"
+        f"{focus}"
         "CATÁLOGO: si nombras una pieza, debe existir en 'catalogo' con ese nombre exacto; nunca inventes piezas. "
         "Si 'piezas_pedidas_por_gil' trae piezas, Gil pidió usarlas: al menos uno de los 5 conceptos usa una y, si "
         "las reglas de hoy lo permiten (pilar pieza o web_vitrina), dale prioridad para el ganador. "
@@ -71,7 +120,8 @@ def curation_user(ctx: dict[str, Any]) -> str:
         "material_real_sin_usar). Las fotos del catálogo NO son prueba social.\n"
         "- material.type=catalog lleva product_id de un producto del catálogo con foto.\n"
         "- final_score >= 85 y gil_minutes <= 40.\n"
-        "- La fase y la palabra clave salen de la Ruta del mes para esta fecha.\n"
+        "- La fase y la palabra clave salen de la Ruta del mes para esta fecha. Si 'ruta_advertencia' trae texto, "
+        "la ruta no cubre esta fecha: usa la fase del objetivo comercial y su palabra_clave_sugerida.\n"
         "- Si es domingo, considera que el paquete incluye la revisión semanal.\n\n"
         f"{embed_context(ctx)}"
     )
@@ -98,10 +148,8 @@ def package_user(ctx: dict[str, Any], winner: dict[str, Any]) -> str:
     )
     return (
         "Con el concepto ganador, arma el paquete del día.\n"
-        "CAPTION: aplica el Manual de copy (2_copy): escribe 3 captions en 3 formatos, elige el mejor (debe ser "
-        "el winner.caption_format), pásalo por las 4 rondas y entrega solo el ganador en post.caption más una "
-        "versión corta. Línea 1 = escena concreta. Cierre sobrio sin palabra clave. Cero exclamaciones, 0 o 1 "
-        "emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni materiales, cero lista negra.\n"
+        f"{objective_block(ctx.get('objetivo_comercial'))}\n"
+        f"{caption_rules(ctx.get('objetivo_comercial'))}"
         "STORIES: 3; la 3 con la palabra clave y sticker de WhatsApp.\n"
         "whatsapp_message: para clientes pasados o referidos, con [Nombre], según el ancla de WhatsApp de la ruta.\n"
         "dm_reply: respuesta guardada para quien escriba la palabra clave; nunca precio (fase 4 de la cita).\n"
@@ -119,12 +167,14 @@ def package_user(ctx: dict[str, Any], winner: dict[str, Any]) -> str:
     )
 
 
-def correction_user(fields: dict[str, str], violations: list[str]) -> str:
+def correction_user(fields: dict[str, str], violations: list[str], objective: dict[str, Any] | None = None) -> str:
+    extra = f"\n{objective_block(objective)}\n" if objective else ""
     return (
         "Estos textos al cliente violan reglas del Manual de copy y de marca. Reescribe SOLO estos campos "
         "respetando el manual completo (misma escena, mismo formato, misma intención) y elimina cada violación. "
         "Devuelve todos los campos recibidos, con la misma ruta como clave.\n"
-        "Violaciones exactas:\n- " + "\n- ".join(violations) + "\n\n" + embed_context({"campos": fields})
+        f"{extra}"
+        "Violaciones exactas:\n- " + "\n- ".join(violations) + "\n\n" + embed_context({"campos": fields, "objetivo_comercial": objective})
     )
 
 
@@ -140,8 +190,9 @@ def weekly_user(ctx: dict[str, Any]) -> str:
 FREE_TEXT_TASKS: dict[str, str] = {
     "caption": (
         "Escribe un caption de Instagram para: {arg}\n"
-        "Aplica el Manual de copy completo: 3 captions en 3 formatos, 4 rondas, y entrega SOLO el ganador, "
-        "con cierre sobrio sin palabra clave."
+        "Aplica el Manual de copy completo: 3 captions en 3 formatos, 4 rondas, y entrega SOLO el ganador. "
+        "Cierre sobrio sin palabra clave, salvo que abajo haya un objetivo comercial de la fecha: entonces "
+        "ese objetivo manda y el caption lleva su CTA."
     ),
     "dm": (
         "Responde este DM de un posible cliente: {arg}\n"
@@ -158,8 +209,11 @@ FREE_TEXT_TASKS: dict[str, str] = {
 }
 
 
-def free_text_user(task: str, arg: str) -> str:
-    return FREE_TEXT_TASKS[task].format(arg=arg.strip())
+def free_text_user(task: str, arg: str, objective: dict[str, Any] | None = None) -> str:
+    text = FREE_TEXT_TASKS[task].format(arg=arg.strip())
+    if task == "caption" and objective:
+        text += "\n\n" + objective_block(objective) + "\n" + caption_rules(objective)
+    return text
 
 
 # ---------------------------------------------------------------- revisor de marketing (Gemini) y videos manuales
@@ -181,21 +235,36 @@ def reviewer_system(knowledge: Knowledge) -> str:
     return "\n\n".join(blocks)
 
 
-def review_user(winner: dict[str, Any], pkg: dict[str, Any], fields: dict[str, str]) -> str:
+def review_user(winner: dict[str, Any], pkg: dict[str, Any], fields: dict[str, str],
+                objective: dict[str, Any] | None = None) -> str:
     briefs = {b["slot"]: b.get("brief_en") for b in pkg.get("briefs") or [] if b.get("source") == "ai"}
     videos = {b["slot"]: b.get("video_prompt_en") for b in pkg.get("briefs") or [] if b.get("video_prompt_en")}
+    seller = (
+        "Además revisa como VENDEDORA, no solo como editora, y responde 'checks' con true/false: "
+        "pedida_pareja (¿el caption habla de la pedida y de la pareja, o solo describe la escena?), "
+        "cta_concreto (¿dice qué hacer: DM o WhatsApp, consultar disponibilidad y tiempos o agendar cita privada?"
+        + ("" if objective and objective["cta_obligatorio"] else "; en esta fecha no aplica CTA: pon true si no lo hay")
+        + "), fecha_correcta (¿corresponde al objetivo de la fecha y no a otra temporada?), suena_humano (¿suena "
+        "a una persona y no a IA, ficha de producto ni cursilería?) y sin_promesas (¿evita prometer disponibilidad, "
+        "entrega, fechas o stock que no están confirmados?). Un check en false cuenta como falla aunque los "
+        "puntajes sean altos: corrige en 'fields' con textos que cumplan TODO esto sin romper el Manual de copy.\n"
+    )
     return (
         "Revisa este paquete como lo haría Gil (6 · CRITERIO DE GIL). Califica de 1 a 10: realismo (¿los "
         "prompts y la idea evitan que se vea IA?), emocion (¿se siente un momento humano o es un objeto bonito?), "
         "venta (¿un cliente real escribiría la palabra clave?) y biblia (¿cumple la Biblia visual?).\n"
-        "Si todas son 8 o más, deja fields, briefs y video_prompts vacíos. Si alguna es menor a 8, reescribe SOLO "
+        f"{seller}"
+        + (objective_block(objective) + "\n" if objective else "")
+        + "Si todas son 8 o más y los checks son true, deja fields, briefs y video_prompts vacíos. Si alguna es "
+        "menor a 8 o un check es false, reescribe SOLO "
         "lo necesario para subirla: en 'fields' los textos al cliente (usa exactamente las rutas recibidas, en "
         "español, cumpliendo el Manual de copy: cero exclamaciones, 0 o 1 emoji, sin precio ni lista negra, misma "
         "palabra clave), en 'briefs' los brief_en en inglés (300 a 500 palabras, misma escena e idea, más real "
         "y más emoción) y en 'video_prompts' los prompts de video (inglés, más de 1200 palabras). "
         "'notes': 2 a 4 líneas en español para Gil: qué no vendía o qué se veía IA y qué cambiaste.\n\n"
         + embed_context({"winner": {k: winner.get(k) for k in ("concept", "pillar", "scene", "keyword", "why_won")},
-                         "textos_al_cliente": fields, "briefs": briefs, "video_prompts": videos})
+                         "textos_al_cliente": fields, "briefs": briefs, "video_prompts": videos,
+                         "objetivo_comercial": objective})
     )
 
 

@@ -1,14 +1,22 @@
 MANUAL DE COPY — CÓMO ESCRIBE VALAC
 
 PRINCIPIO
-Cada caption es una escena de cine de 15 segundos, escrita. No describe la joya: cuenta el momento en que la joya importa. El lujo no promete facilidad; ofrece criterio y complicidad.
+Cada caption pone primero a la pareja y la emoción del momento que están por vivir; la joya entra porque ese momento la necesita. Se escribe como una escena de cine de 15 segundos: no describe la joya ni solo la imagen, cuenta lo que siente él, lo que ella no sabe todavía y el paso que están por dar juntos. El lujo no promete facilidad; ofrece criterio y complicidad.
 
 ESTRUCTURA: ESCENA → GRIETA → MOMENTO → ECO
 1. Escena (línea 1): entrar a media escena con algo físico y concreto: hora exacta, lugar, gesto, síntoma del cuerpo. Nunca empezar con el desenlace.
 2. Grieta (1 a 3 líneas): la tensión, la torpeza humana, el silencio incómodo, el miedo a equivocarse.
 3. Momento (1 a 2 líneas): un gesto mudo, sin adjetivos.
 4. Eco: opcional. Probar siempre borrar la última línea; en lujo casi siempre sobra.
-5. Cierre sobrio SIN palabra clave: "Cita privada — link en perfil." / "El resto lo resolvemos en privado." / "Escríbenos por DM para agendar cita privada." La palabra clave va en la story 3 y en anuncios. Nunca vender el servicio en el cuerpo del caption.
+5. Cierre sobrio SIN palabra clave (meses sin objetivo comercial): "Cita privada — link en perfil." / "El resto lo resolvemos en privado." / "Escríbenos por DM para agendar cita privada." La palabra clave va en la story 3 y en anuncios. Nunca vender el servicio en el cuerpo del caption (salvo el objetivo comercial de dic y ene, abajo).
+
+TEMPORADAS CON OBJETIVO COMERCIAL (DICIEMBRE Y ENERO, POR LA FECHA DEL PAQUETE)
+Si el contexto trae 'objetivo_comercial', manda sobre el cierre sobrio del punto 5 y sobre "nunca vender el servicio en el caption". La escena puede abrir el caption y acompañar la imagen, pero el caption habla de la pedida, de la pareja y de lo que sienten, y cierra con un CTA explícito de 1 o 2 líneas que dice qué hacer.
+- Diciembre (1 al 24 y 27 al 31): pedida de fin de año. Conectar el deseo de dar el paso con una acción ahora: escribir por DM o WhatsApp para consultar piezas de vitrina, disponibilidad y tiempos, o agendar una cita privada para diseñar el anillo. 25 y 26: pausa, emoción pura sin CTA.
+- Enero: planear con tiempo la pedida del 14 de febrero. Invitar a consultar tiempos y agendar cita; nunca garantizar entrega.
+- La palabra clave puede ir en el CTA si aclara. El CTA suena a una persona que abre una puerta, no a ruego ni a presión (nada de "últimos días" ni "solo hoy").
+- Nunca prometer ni insinuar disponibilidad, entrega inmediata, fechas garantizadas ni inventario: si no está confirmado en el contexto, se invita a consultar disponibilidad y tiempos.
+- Cada caption pasa la prueba de la pedida: ¿habla de ellos dos y de lo que están por vivir, o solo describe la escena?
 
 10 TÉCNICAS
 1. Subtexto: "Se quitó el reloj antes de entrar al cuarto, pero dejó la pieza puesta toda la noche."
@@ -38,7 +46,7 @@ LAS 4 RONDAS DE CADA CAPTION
 1. Cirugía de IA: tachar adjetivos; buscar tríadas, "no es X, es Y" y lista negra.
 2. Prueba de cámara: ¿dónde está la cámara, qué hora es, qué hace la mano?
 3. Voz en alto: ¿me daría pena decirlo en una mesa en San Pedro? ¿Todas las líneas miden igual?
-4. Lujo y corte final: borrar la última línea y ver si mejora. ¿Estoy rogando el DM o abriendo una puerta?
+4. Lujo y corte final: borrar la última línea y ver si mejora (nunca el CTA en diciembre y enero). ¿Estoy rogando el DM o abriendo una puerta?
 
 HONESTIDAD
 Las escenas son ficción evocadora (tercera persona sin nombre, segunda persona). Nunca se presentan como clientes reales.

@@ -47,6 +47,9 @@ def create_app():
     supabase_url = app.config.get("SUPABASE_URL")
     supabase_key = app.config.get("SUPABASE_KEY")
     app.supabase = create_client(supabase_url, supabase_key)
+
+    from .services.supabase_admin import warn_if_missing_service_key
+    warn_if_missing_service_key(app)
     
     @app.context_processor
     def inject_supabase_storage_url():

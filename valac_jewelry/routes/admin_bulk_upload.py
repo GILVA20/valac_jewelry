@@ -6,6 +6,8 @@ import unicodedata
 import csv
 import io
 
+from ..services.supabase_admin import get_service_supabase
+
 try:
     import openpyxl
 except ImportError:
@@ -358,7 +360,7 @@ class BulkUploadAdminView(BaseView):
             if errors_list:
                 flash("Advertencias/Errores: " + "; ".join(errors_list), "warning")
             
-            supabase = current_app.supabase
+            supabase = get_service_supabase()
             inserted = 0
             updated = 0
             insert_errors = []

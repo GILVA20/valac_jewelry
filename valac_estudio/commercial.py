@@ -70,8 +70,12 @@ PROPOSAL = re.compile(
 PROMISES: list[tuple[str, re.Pattern[str]]] = [
     ("entrega inmediata", re.compile(r"entrega\s+inmediata|entregamos\s+(hoy|manana|en\s+\d+)|lista\s+para\s+entrega")),
     ("garantía de tiempos", re.compile(r"garantiz\w+|garantizad\w+|sin\s+falta")),
-    ("llega a tiempo", re.compile(r"llega\w*\s+(a\s+tiempo|antes\s+del|para\s+(navidad|el\s+\d+|san\s+valentin))")),
-    ("inventario", re.compile(r"en\s+stock|ultima[s]?\s+pieza|quedan\s+\d+|disponible[s]?\s+hoy|piezas?\s+listas?")),
+    ("llega a tiempo", re.compile(
+        r"llega\w*\s+(muy\s+bien\s+|bien\s+)?(a\s+tiempo|antes\s+del|al\s+\d+|para\s+(navidad|el\s+\d+|san\s+valentin))"
+        r"|(todavia|aun)\s+(llegas|llegamos|alcanzas|alcanzamos|da\s+tiempo)")),
+    ("inventario", re.compile(
+        r"en\s+stock|ultima[s]?\s+pieza|quedan\s+\d+|disponible[s]?\s+hoy"
+        r"|(piezas?|solitarios?|anillos?)\s+(listos?|listas?|disponibles?)")),
 ]
 FEB14 = re.compile(r"14\s+de\s+febrero|san\s+valentin")
 DEC_ONLY = re.compile(r"nochebuena|esta\s+navidad|antes\s+de\s+navidad|este\s+fin\s+de\s+ano")

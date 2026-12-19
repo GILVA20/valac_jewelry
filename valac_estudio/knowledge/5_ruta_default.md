@@ -4,12 +4,12 @@ TESIS
 Diciembre es temporada de propuestas. El que va a proponer tiene tres miedos: la talla, equivocarse de gusto y no llegar a tiempo. Cada semana ataca uno. No se vende descuento: se vende certeza, discreción y tiempo.
 
 DOS SALIDAS SEGÚN LA FECHA
-- La Vitrina (piezas disponibles): para quien necesita la pieza antes del 24 o del 31.
+- La Vitrina (piezas ya hechas): para quien quiere dar el paso pronto. Disponibilidad y tiempos se consultan por DM/WhatsApp; nunca se prometen.
 - Diseña tu anillo + "Regala la cita": para quien ya no alcanza la entrega a medida. Propone con una tarjeta impresa que invita a diseñar el anillo juntos.
 
 FASES
 - 10 al 14 dic · Aún hay tiempo · miedo: la talla y el secreto · idea: "Nadie se tiene que enterar." · salida: cita · palabra clave: TALLA
-- 15 al 21 dic · La última ventana · miedo: no llegar a tiempo · idea: "Lo que sí llega." · salida: Vitrina + Regala la cita · palabras: VITRINA / CITA
+- 15 al 21 dic · La última ventana · miedo: no llegar a tiempo · idea: "Lo que sí llega." (sin prometer entrega: se invita a consultar tiempos) · salida: Vitrina + Regala la cita · palabras: VITRINA / CITA
 - 22 al 24 dic · Nochebuena · miedo: equivocarse en el momento · idea: "El momento, no el discurso." · salida: Vitrina de última hora + tarjeta · palabra: CITA
 - 25 y 26 dic · Pausa · emoción pura, cero venta
 - 27 al 31 dic · La primera promesa · idea: "Dijo que sí. Ahora, el anillo." · salida: agenda de enero · palabra: ENERO

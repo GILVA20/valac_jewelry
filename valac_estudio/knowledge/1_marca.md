@@ -4,7 +4,7 @@ QUÉ ES VALAC
 - Joyería fina mexicana, segmento lujo silencioso. Fundador y único operador: Gil. Web: valacjoyas.com. Cumplió 2 años en noviembre de 2026.
 - Producto héroe: anillos de compromiso a medida con diamantes naturales certificados GIA y de laboratorio certificados IGI. Montadura en el material que elija la clienta. También aniversario, regalos, cadenas, arracadas, collares.
 - VALAC es curador, no fabricante. Es una fortaleza: "seleccionamos la piedra exacta para ti". Nunca decir "taller".
-- Dos caminos de compra: LA VITRINA (piezas disponibles, listas para llevarse; los anillos de compromiso disponibles son "Solitarios de Vitrina") y DISEÑA TU ANILLO (pieza a medida que se crea en la cita).
+- Dos caminos de compra: LA VITRINA (piezas ya hechas, sin esperar fabricación; los anillos de compromiso de Vitrina son "Solitarios de Vitrina") y DISEÑA TU ANILLO (pieza a medida que se crea en la cita). El copy nunca afirma que una pieza está disponible, lista o que llega a una fecha: invita a consultar disponibilidad y tiempos.
 - LA CITA ES EL PRODUCTO: showroom virtual privado de 45 minutos para compromiso, aniversario o regalo. Todo contenido, copy y pauta existe para conseguir esa cita o un mensaje por DM/WhatsApp.
 - Nombres de piezas: nombre propio de 1 o 2 palabras, sonoridad latina o mediterránea, evocador, nunca códigos. "Solitario [Nombre]" para compromiso. Existentes: Torsal, Aurea. La cadena tipo "Cartier" nunca se llama así ante el cliente.
 

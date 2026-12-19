@@ -83,6 +83,12 @@ def test_check_text_flags_missing_cta_promises_and_wrong_season():
     assert "fecha equivocada" in kinds(dec, "Pedida del 14 de febrero. Escríbenos por DM.")
     assert "sin fecha objetivo" in kinds(jan, "Planea tu pedida. Escríbenos por DM para consultar tiempos.")
     assert "fecha equivocada" in kinds(jan, "Pedida en Nochebuena. Escríbenos por DM, 14 de febrero.")
+    # frases reales del paquete del 18 dic 2026 que prometían tiempos e inventario sin datos
+    for promise in ("Todavía llegamos muy bien al 24, tranquilo.", "Todavía tenemos solitarios listos en Vitrina.",
+                    "Revisamos si te conviene un solitario disponible de nuestra Vitrina.",
+                    "Si ya diste por perdido el 24, todavía llegas."):
+        assert check_text(dec, "dm_reply", promise)[0].rule == "promesa no verificada", promise
+    assert not check_text(dec, "dm_reply", "Escríbenos por DM y consulta disponibilidad y tiempos de la pedida.")
     ok = "Planea la pedida del 14 de febrero. Escríbenos por DM y consulta disponibilidad y tiempos."
     assert not check_text(jan, "post.caption", ok)
     assert not check_text(None, "post.caption", "cualquier cosa")

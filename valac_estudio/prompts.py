@@ -73,22 +73,24 @@ def caption_rules(objective: dict[str, Any] | None) -> str:
             "escribe 3 captions con enfoques distintos (por ejemplo: él antes de pedirlo, ella sin saber lo que "
             "viene, el instante que van a vivir juntos), elige el más convincente para la fecha y pásalo por las 4 "
             "rondas. El caption ganador, en post.caption: (1) habla de la pedida y de la pareja y hace sentir algo; "
-            "la escena visual puede abrirlo o acompañarlo, pero no es todo el caption; (2) cierra con un CTA "
+            "NO narra la imagen (nada de horas, objetos, gestos ni micro-cuento: la escena ya está en la foto), "
+            "sigue GANCHO → DESEO → ALIVIO → CTA; (2) cierra con un CTA "
             "explícito y natural de 1 o 2 líneas que diga qué hacer (escribir por DM o WhatsApp, consultar "
             "disponibilidad y tiempos, o agendar cita privada); la palabra clave puede ir en mayúsculas si aclara; "
             "(3) no promete disponibilidad, entrega, fechas ni stock; (4) suena a una persona, sin presión artificial. "
             "Cero exclamaciones, 0 o 1 emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni "
-            "materiales, cero lista negra. caption_short conserva la emoción y el CTA.\n"
+            "materiales, cero lista negra. caption_short conserva la emoción, la pedida y el CTA.\n"
         )
     if objective:
         return (
             "CAPTION: emoción pura de la pareja y el momento, sin invitación comercial ni CTA (pausa de Navidad). "
-            "Cero exclamaciones, 0 o 1 emoji, nunca precio ni promesas, cero lista negra.\n"
+            "No narres la imagen. Cero exclamaciones, 0 o 1 emoji, nunca precio ni promesas, cero lista negra.\n"
         )
     return (
-        "CAPTION: aplica el Manual de copy (2_copy): escribe 3 captions en 3 formatos, elige el mejor (debe ser "
-        "el winner.caption_format), pásalo por las 4 rondas y entrega solo el ganador en post.caption más una "
-        "versión corta. Línea 1 = escena concreta. Cierre sobrio sin palabra clave. Cero exclamaciones, 0 o 1 "
+        "CAPTION: aplica el Manual de copy (2_copy): escribe 3 captions en 3 formatos, elige el que más vende (debe "
+        "ser el winner.caption_format), pásalo por las 4 rondas y entrega solo el ganador en post.caption más una "
+        "versión corta. GANCHO → DESEO → ALIVIO → CTA: no narres la imagen (nada de horas, objetos, gestos ni "
+        "micro-cuento) y cierra diciendo qué hacer (DM, WhatsApp o cita privada). Cero exclamaciones, 0 o 1 "
         "emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni materiales, cero lista negra.\n"
     )
 
@@ -171,7 +173,8 @@ def correction_user(fields: dict[str, str], violations: list[str], objective: di
     extra = f"\n{objective_block(objective)}\n" if objective else ""
     return (
         "Estos textos al cliente violan reglas del Manual de copy y de marca. Reescribe SOLO estos campos "
-        "respetando el manual completo (misma escena, mismo formato, misma intención) y elimina cada violación. "
+        "respetando el manual completo (misma intención y palabra clave; si la violación es 'caption narrativo', "
+        "reescribe el caption para vender: gancho, deseo, alivio y CTA, sin narrar la imagen) y elimina cada violación. "
         "Devuelve todos los campos recibidos, con la misma ruta como clave.\n"
         f"{extra}"
         "Violaciones exactas:\n- " + "\n- ".join(violations) + "\n\n" + embed_context({"campos": fields, "objetivo_comercial": objective})
@@ -191,8 +194,8 @@ FREE_TEXT_TASKS: dict[str, str] = {
     "caption": (
         "Escribe un caption de Instagram para: {arg}\n"
         "Aplica el Manual de copy completo: 3 captions en 3 formatos, 4 rondas, y entrega SOLO el ganador. "
-        "Cierre sobrio sin palabra clave, salvo que abajo haya un objetivo comercial de la fecha: entonces "
-        "ese objetivo manda y el caption lleva su CTA."
+        "No narres una escena: gancho, deseo, alivio y un CTA que diga qué hacer. Si abajo hay un objetivo "
+        "comercial de la fecha, ese objetivo manda y el caption lleva su CTA."
     ),
     "dm": (
         "Responde este DM de un posible cliente: {arg}\n"
@@ -241,6 +244,8 @@ def review_user(winner: dict[str, Any], pkg: dict[str, Any], fields: dict[str, s
     videos = {b["slot"]: b.get("video_prompt_en") for b in pkg.get("briefs") or [] if b.get("video_prompt_en")}
     seller = (
         "Además revisa como VENDEDORA, no solo como editora, y responde 'checks' con true/false: "
+        "vende_no_narra (¿el caption y la versión corta venden con gancho, deseo, alivio y CTA, o narran la "
+        "imagen como un cuento: horas, objetos, gestos? Si narran, es false y los reescribes), "
         "pedida_pareja (¿el caption habla de la pedida y de la pareja, o solo describe la escena?), "
         "cta_concreto (¿dice qué hacer: DM o WhatsApp, consultar disponibilidad y tiempos o agendar cita privada?"
         + ("" if objective and objective["cta_obligatorio"] else "; en esta fecha no aplica CTA: pon true si no lo hay")

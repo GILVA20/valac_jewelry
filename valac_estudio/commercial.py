@@ -15,7 +15,7 @@ from .lint import CAPTION_FIELDS, Linter, Violation, fold
 
 MAIN_CAPTION = "post.caption"
 FREE_CAPTION = "caption"
-CTA_FIELDS = {MAIN_CAPTION, FREE_CAPTION}
+CTA_FIELDS = {MAIN_CAPTION, "post.caption_short", FREE_CAPTION}
 
 CHANNELS = (
     "Escribir por DM o WhatsApp, consultar disponibilidad y tiempos de piezas de vitrina, o agendar una cita "
@@ -79,6 +79,23 @@ PROMISES: list[tuple[str, re.Pattern[str]]] = [
 ]
 FEB14 = re.compile(r"14\s+de\s+febrero|san\s+valentin")
 DEC_ONLY = re.compile(r"nochebuena|esta\s+navidad|antes\s+de\s+navidad|este\s+fin\s+de\s+ano")
+# Señales de que el caption narra la imagen en vez de vender: encabezado de guion, reloj, cuenta regresiva o una
+# secuencia de 3+ acciones distintas en pretérito ("guardó", "apoyó", "cerró"). Se mira sobre el texto con acentos.
+SCRIPT_HEADER = re.compile(r"\b(INT|EXT)\.\s")
+CLOCK = re.compile(r"\b\d{1,2}:\d{2}\b|\bfaltaban\s+\w+\s+minutos\b", re.IGNORECASE)
+PRETERITE = re.compile(r"\b\w{2,}ó\b", re.IGNORECASE)
+NARRATIVE_VERBS = 3
+
+
+def narrative_reason(text: str) -> str | None:
+    if SCRIPT_HEADER.search(text):
+        return "acotación de guion"
+    if CLOCK.search(text):
+        return "hora o cuenta regresiva"
+    verbs = {m.group(0).lower() for m in PRETERITE.finditer(text)}
+    if len(verbs) >= NARRATIVE_VERBS:
+        return "secuencia de acciones (" + ", ".join(sorted(verbs)[:4]) + ")"
+    return None
 
 
 def objective_for(day: date) -> dict[str, Any] | None:
@@ -106,11 +123,19 @@ def route_warning(ruta_text: str, day: date, source: str) -> str | None:
 
 
 def check_text(objective: dict[str, Any] | None, field: str, text: str) -> list[Violation]:
-    if not objective or not text:
+    if not text:
         return []
+    found: list[Violation] = []
+    if field in CAPTION_FIELDS:
+        reason = narrative_reason(text)
+        if reason:
+            found.append(Violation(field, "caption narrativo",
+                                   f"narra la imagen ({reason}); vende: gancho, deseo, alivio y CTA"))
+    if not objective:
+        return found
     folded = fold(text)
-    found = [Violation(field, "promesa no verificada", label)
-             for label, pattern in PROMISES if pattern.search(folded)]
+    found += [Violation(field, "promesa no verificada", label)
+              for label, pattern in PROMISES if pattern.search(folded)]
     season = objective["temporada"]
     if field in CAPTION_FIELDS:
         if season == "diciembre" and FEB14.search(folded):

@@ -138,6 +138,63 @@ def test_stale_route_override_is_flagged_not_silently_used(services):
     assert default.ruta_source != "settings"
 
 
+REAL_DEC18_CAPTION = (
+    "Faltaban veinte minutos para el Uber y las maletas ya estaban junto a la puerta.\n"
+    "Hasta ayer daba por perdido el 24.\n"
+    "Guardó el sobre marfil en el bolsillo interior del abrigo, detrás de los pasaportes.\n"
+    "Desde el pasillo, ella preguntó si no se le olvidaba nada.\n"
+    "Él apoyó la mano por fuera del abrigo y cerró la puerta.\n\n"
+    "Escríbenos por DM para agendar cita privada."
+)
+REAL_DEC18_SHORT = (
+    "Guardó el sobre marfil detrás de los pasaportes. Cuando ella preguntó desde el pasillo si no se le olvidaba "
+    "nada, él solo apoyó la mano sobre el abrigo y cerró la puerta.\n\nEl resto lo resolvemos en privado."
+)
+
+
+@pytest.mark.parametrize("day", [DEC, MAR])
+def test_narrative_captions_are_flagged_in_any_month(services, day):
+    lint = SeasonalLinter(Linter(services.knowledge().copy), day)
+    for field, text in (("post.caption", REAL_DEC18_CAPTION), ("post.caption_short", REAL_DEC18_SHORT),
+                        ("post.caption", "INT. RESTAURANTE — NOCHE\nÉl pide la cuenta.\nCita privada.")):
+        assert "caption narrativo" in {v.rule for v in lint.lint_text(field, text)}, text
+    selling = ("Ella no va a recordar el restaurante. Va a recordar que lo pensaste.\n"
+               "Si vas a pedirle que se case contigo, la talla, la piedra y el secreto los vemos contigo.\n"
+               "Escríbenos PEDIDA por DM y consulta disponibilidad y tiempos.")
+    assert not lint.lint_text("post.caption", selling)
+    assert not lint.lint_text("stories.0.text", REAL_DEC18_SHORT)  # la regla es del caption, no de las stories
+
+
+def test_short_caption_needs_cta_in_season():
+    rules = {v.rule for v in check_text(objective_for(DEC), "post.caption_short", "El resto lo resolvemos en privado.")}
+    assert {"sin CTA accionable", "sin foco en la pedida"} <= rules
+
+
+def test_narrative_caption_goes_through_correction(services):
+    class Narrator(FakeProvider):
+        def generate_json(self, system, user, schema_hint):
+            data = super().generate_json(system, user, schema_hint)
+            if schema_hint == "package":
+                data["post"]["caption"] = REAL_DEC18_CAPTION
+            if schema_hint == "correction":
+                assert "caption narrativo" in user and "sin narrar la imagen" in user
+            return data
+
+    services.llm = Narrator()
+    package = pipeline.generate(services, DEC)
+    caption = package.data["package"]["post"]["caption"]
+    assert caption != REAL_DEC18_CAPTION and package.data["lint_attempts"] >= 1
+    assert not any("narrativo" in w for w in package.warnings)
+
+
+def test_prompts_no_longer_ask_for_a_scene_in_the_caption(services):
+    sent = _record(services, "package")
+    pipeline.generate(services, MAR)
+    assert "Línea 1 = escena concreta" not in sent[0] and "no narres la imagen" in sent[0]
+    copy = services.knowledge().copy
+    assert "escena de cine" not in copy and "GANCHO" in copy
+
+
 def test_free_text_caption_uses_objective_only_with_a_date():
     assert objective_for(MAR) is None
     assert objective_for(date(2026, 12, 3)) is not None

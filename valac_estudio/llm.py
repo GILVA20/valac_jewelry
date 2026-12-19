@@ -292,6 +292,22 @@ def _seasonal(objective: dict[str, Any] | None, base: str, table: dict[str, str]
     return base
 
 
+SEASONAL_SHORT: dict[str, str] = {
+    "diciembre": "Si este diciembre vas a pedirle que se case contigo, escríbenos PEDIDA por DM y consulta "
+                 "disponibilidad y tiempos.",
+    "enero": "La pedida del 14 de febrero se prepara desde ahora. Escríbenos por DM y consulta tiempos.",
+}
+FAKE_SHORT = "Sacó la caja del saco antes del brindis.\nCita privada — link en perfil."
+
+
+def _fake_field(objective: dict[str, Any] | None, field: str) -> str:
+    if field in ("post.caption", "caption"):
+        return _seasonal(objective, "Sacó la caja del saco antes del brindis.")
+    if field == "post.caption_short":
+        return _seasonal(objective, FAKE_SHORT, SEASONAL_SHORT)
+    return "Sacó la caja del saco antes del brindis."
+
+
 def _fake_brief(slot: str, aspect: str) -> str:
     sections = [
         "FORMAT", "SCENE", "SUBJECT", "HANDS", "PIECE", "WARDROBE", "SET",
@@ -360,9 +376,7 @@ class FakeProvider(Provider):
             return self._package(ctx)
         if schema_hint == "correction":
             objective = ctx.get("objetivo_comercial")
-            return {"fields": {k: _seasonal(objective, "Sacó la caja del saco antes del brindis.")
-                               if k in ("post.caption", "caption") else "Sacó la caja del saco antes del brindis."
-                               for k in ctx.get("campos", {})}}
+            return {"fields": {k: _fake_field(objective, k) for k in ctx.get("campos", {})}}
         if schema_hint == "weekly":
             return self._weekly(ctx)
         raise LLMError(f"FakeProvider no conoce la forma '{schema_hint}'")
@@ -486,7 +500,7 @@ class FakeProvider(Provider):
                 "on_screen_seconds": "0–3 s",
                 "music": "piano lento, instrumental",
                 "caption": _seasonal(ctx.get("objetivo_comercial"), FAKE_CAPTION),
-                "caption_short": "Sacó la caja del saco antes del brindis.\nCita privada — link en perfil.",
+                "caption_short": _seasonal(ctx.get("objetivo_comercial"), FAKE_SHORT, SEASONAL_SHORT),
                 "hashtags": ["#valacjoyas", "#anillodecompromiso", "#sanpedrogarzagarcia"],
                 "alt_text": "Mano de hombre sacando una caja azul del saco junto a una mesa con copas.",
             },

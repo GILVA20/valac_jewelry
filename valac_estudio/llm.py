@@ -613,7 +613,10 @@ class HybridProvider(Provider):
                 raise
             reason = f"{type(exc).__name__}: {str(exc)[:140]}"
             log.warning("El proveedor de texto falló (%s); uso el de respaldo", reason)
-            self.notices.append(f"Claude no respondió ({reason}); este texto se escribió con Gemini")
+            notice = f"Claude no respondió ({reason}); este texto se escribió con Gemini"
+            if "credit" in str(exc).lower():
+                notice += ". Recarga saldo de Claude en platform.claude.com/settings/billing"
+            self.notices.append(notice)
             return getattr(self.fallback, method)(*args)
 
     def generate_json(self, system: str, user: str, schema_hint: str) -> dict[str, Any]:

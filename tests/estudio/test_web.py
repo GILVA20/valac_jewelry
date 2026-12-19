@@ -118,6 +118,7 @@ def test_layout_uses_compiled_css_and_marks_current_page(client):
     assert ".lg\\:grid-cols-\\[340px_minmax\\(0\\2c 1fr\\)\\]" in body and ".text-oro-oscuro" in body
     assert html.count('aria-current="page">Catálogo</a>') == 2  # menú de laptop y menú móvil
     assert 'id="menu-toggle"' in html and 'aria-current="page">Resultados' not in html
+    assert "https://platform.claude.com/settings/billing" in html and "https://aistudio.google.com/billing" in html
     client.get("/logout")
     with client.session_transaction() as s:
         s.clear()

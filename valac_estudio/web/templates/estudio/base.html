@@ -90,6 +90,19 @@
       <span>VALAC Joyas · Panel de contenido</span>
       <a href="{{ url_for('admin.index') }}" class="hover:text-oro-oscuro">Volver al admin</a>
     </div>
+    <details id="saldo-modelos" class="max-w-6xl mx-auto px-4 md:px-6 pb-4 text-xs text-noche/70">
+      <summary class="cursor-pointer font-semibold hover:text-oro-oscuro">¿Se acabó el saldo de Claude o Gemini? Dónde recargar</summary>
+      <div class="mt-2 space-y-2 leading-relaxed">
+        <p>Si un paquete dice <em>"Claude no respondió… credit balance is too low"</em>, se quedó sin saldo y el texto lo escribió Gemini. Si Gemini da error de cuota o de pago, le falta saldo a Google.</p>
+        <p><span class="font-semibold">Claude (Anthropic):</span>
+          <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" class="underline hover:text-oro-oscuro">platform.claude.com/settings/billing</a>
+          → <em>Buy credits</em> (o activa <em>Auto-reload</em>). Recarga la misma organización de la llave que usa el Estudio.</p>
+        <p><span class="font-semibold">Gemini (Google):</span>
+          <a href="https://aistudio.google.com/billing" target="_blank" rel="noopener" class="underline hover:text-oro-oscuro">aistudio.google.com/billing</a>
+          → <em>Buy credits</em> (prepago, mínimo 5 USD), en el proyecto de la llave de Gemini.</p>
+        <p>Usar solo Gemini: en Heroku, variable <span class="font-mono">ESTUDIO_LLM_PROVIDER=gemini</span> (para volver a Claude: <span class="font-mono">claude</span>).</p>
+      </div>
+    </details>
   </footer>
 
   <script>

@@ -124,7 +124,8 @@ def test_pipeline_package_shows_fallback_warning(services):
     services.llm = HybridProvider(text=FlakyClaude(), visual=FakeProvider(), fallback=FakeProvider())
     package = pipeline.generate(services, date(2026, 12, 11))
     assert package.status == "ready"
-    assert any("Claude no respondió" in w and "credit balance" in w for w in package.warnings)
+    assert any("Claude no respondió" in w and "credit balance" in w
+               and "platform.claude.com/settings/billing" in w for w in package.warnings)
 
 
 def test_build_provider_claude_requires_both_keys(tmp_path):

@@ -143,6 +143,10 @@ npm run build-css-estudio
 
 ## Problemas comunes
 
+- **Recargar saldo de los modelos (si el paquete dice "Claude no respondió… credit balance is too low" o Gemini da error de cuota o pago):**
+  - **Claude (Anthropic):** [platform.claude.com/settings/billing](https://platform.claude.com/settings/billing) → *Buy credits* o activa *Auto-reload*. Recarga la misma organización a la que pertenece `ANTHROPIC_API_KEY`; si no, el saldo no le llega al Estudio.
+  - **Gemini (Google):** [aistudio.google.com/billing](https://aistudio.google.com/billing) → *Buy credits* (mínimo 5 USD, prepago). Debe ser el proyecto de `GEMINI_API_KEY`/`GOOGLE_GENAI_API_KEY`.
+  - Para usar solo Gemini (sin Claude): `heroku config:set ESTUDIO_LLM_PROVIDER=gemini -a valacjoyas`. Para volver: `ESTUDIO_LLM_PROVIDER=claude`.
 - **El webhook no verifica:** revisa que la URL tenga www y que el verify token sea idéntico. Prueba con `/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=…&hub.challenge=1`.
 - **Llega la plantilla pero `VER` no responde:** revisa que `GIL_WHATSAPP` sea tu número y que `WHATSAPP_APP_SECRET` sea el de la app (si no coinciden, la firma da 403).
 - **Error 131047 de Meta:** pasaron más de 24 h desde tu último mensaje. El paquete llega por plantilla; responde `VER`.

@@ -8,7 +8,7 @@ ESTRUCTURA: GANCHO → SUEÑO → LO HACEMOS REALIDAD → CTA
 2. Sueño (1 o 2 líneas): el momento que van a vivir, lo que ella va a sentir, lo que él es capaz de hacer por ella, por qué ahora.
 3. Lo hacemos realidad (1 o 2 líneas): VALAC convierte ese sueño en un anillo pensado para ella: lo diseñamos juntos en una cita privada, elegimos la piedra exacta y guardamos el secreto.
 4. CTA (1 o 2 líneas): qué hacer, con voz de persona: escribir por DM o WhatsApp (la palabra clave en mayúsculas si aclara), consultar disponibilidad y tiempos o agendar una cita privada. En meses sin objetivo comercial el CTA puede ser sobrio ("Escríbenos por DM para agendar cita privada."), pero siempre dice qué hacer.
-Prohibido en el caption: micro-cuentos en tercera persona, acotaciones de guion, bitácoras con horas, inventarios de objetos y secuencias de gestos ("guardó el sobre", "apoyó la mano", "cerró la puerta"). Eso es la imagen, no el caption.
+Prohibido en el caption: micro-cuentos, diálogos ("—Estás muy callado hoy."), narrar en tercera persona lo que hacen él y ella ("Ella gira el tallo de la copa", "todos piden digestivo menos él"), acotaciones de guion, bitácoras con horas, inventarios de objetos y secuencias de gestos ("guardó el sobre", "apoyó la mano", "cerró la puerta"). Eso es la imagen, no el caption. El caption le habla de tú a quien va a dar el paso.
 
 TEMPORADAS CON OBJETIVO COMERCIAL (DICIEMBRE Y ENERO, POR LA FECHA DEL PAQUETE)
 Si el contexto trae 'objetivo_comercial', el caption habla de la pedida y de la pareja y el CTA es obligatorio y concreto.

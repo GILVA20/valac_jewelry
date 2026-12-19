@@ -87,6 +87,7 @@ DEC_ONLY = re.compile(r"nochebuena|esta\s+navidad|antes\s+de\s+navidad|este\s+fi
 # Señales de que el caption narra la imagen en vez de vender: encabezado de guion, reloj, cuenta regresiva o una
 # secuencia de 3+ acciones distintas en pretérito ("guardó", "apoyó", "cerró"). Se mira sobre el texto con acentos.
 SCRIPT_HEADER = re.compile(r"\b(INT|EXT)\.\s")
+DIALOGUE = re.compile(r"^\s*[—–]\s*\S", re.MULTILINE)
 CLOCK = re.compile(r"\b\d{1,2}:\d{2}\b|\bfaltaban\s+\w+\s+minutos\b", re.IGNORECASE)
 PRETERITE = re.compile(r"\b\w{2,}ó\b", re.IGNORECASE)
 NARRATIVE_VERBS = 3
@@ -97,6 +98,8 @@ FEAR = re.compile(r"\bmiedo|\btem(e|es|er|ia|iendo)\b|equivoc\w*|\bno\s+llegar\w
 def narrative_reason(text: str) -> str | None:
     if SCRIPT_HEADER.search(text):
         return "acotación de guion"
+    if DIALOGUE.search(text):
+        return "diálogo"
     if CLOCK.search(text):
         return "hora o cuenta regresiva"
     verbs = {m.group(0).lower() for m in PRETERITE.finditer(text)}

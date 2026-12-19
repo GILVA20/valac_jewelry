@@ -73,7 +73,9 @@ def caption_rules(objective: dict[str, Any] | None) -> str:
             "escribe 3 captions con enfoques distintos (por ejemplo: él antes de pedirlo, ella sin saber lo que "
             "viene, el instante que van a vivir juntos), elige el más convincente para la fecha y pásalo por las 4 "
             "rondas. El caption ganador, en post.caption: (1) habla de la pedida y de la pareja y hace sentir algo; "
-            "NO narra la imagen (nada de horas, objetos, gestos ni micro-cuento: la escena ya está en la foto), "
+            "NO narra la imagen (nada de horas, objetos, gestos, diálogos, micro-cuento ni narración en tercera "
+            "persona de lo que hacen él y ella: la escena ya está en la foto); le habla de tú a quien va a dar el "
+            "paso; "
             "sigue GANCHO → SUEÑO → LO HACEMOS REALIDAD → CTA y vende el sueño (darle un anillo pensado solo para "
             "ella, lo que un novio es capaz de hacer por ella), nunca el miedo; (2) cierra con un CTA "
             "explícito y natural de 1 o 2 líneas que diga qué hacer (escribir por DM o WhatsApp, consultar "
@@ -91,8 +93,9 @@ def caption_rules(objective: dict[str, Any] | None) -> str:
         "CAPTION: aplica el Manual de copy (2_copy): escribe 3 captions en 3 formatos, elige el que más vende (debe "
         "ser el winner.caption_format), pásalo por las 4 rondas y entrega solo el ganador en post.caption más una "
         "versión corta. GANCHO → SUEÑO → LO HACEMOS REALIDAD → CTA: vende el sueño, nunca el miedo; no narres la "
-        "imagen (nada de horas, objetos, gestos ni "
-        "micro-cuento) y cierra diciendo qué hacer (DM, WhatsApp o cita privada). Cero exclamaciones, 0 o 1 "
+        "imagen (nada de horas, objetos, gestos, diálogos ni "
+        "micro-cuento; háblale de tú a quien va a dar el paso) y cierra diciendo qué hacer (DM, WhatsApp o cita "
+        "privada). Cero exclamaciones, 0 o 1 "
         "emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni materiales, cero lista negra.\n"
     )
 
@@ -249,7 +252,8 @@ def review_user(winner: dict[str, Any], pkg: dict[str, Any], fields: dict[str, s
     seller = (
         "Además revisa como VENDEDORA, no solo como editora, y responde 'checks' con true/false: "
         "vende_no_narra (¿el caption y la versión corta venden el sueño con gancho, sueño, cómo lo hacemos "
-        "realidad y CTA, o narran la imagen como un cuento: horas, objetos, gestos? Si narran, es false y los "
+        "realidad y CTA, o narran la imagen como un cuento: horas, objetos, gestos, diálogos, narración en "
+        "tercera persona de lo que hacen él y ella? Si narran, es false y los "
         "reescribes), "
         "sueno_no_miedo (¿vende el sueño de darle un anillo pensado para ella y el momento que van a vivir, o "
         "asusta con miedos: equivocarse, no llegar, la talla? Si asusta, es false), "

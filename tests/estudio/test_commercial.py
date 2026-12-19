@@ -152,10 +152,21 @@ REAL_DEC18_SHORT = (
 )
 
 
+REAL_DEC19_CAPTION = (
+    "—En enero nos tenemos que escapar un fin de semana.\n—Primero déjame terminar bien diciembre.\n\n"
+    "En la mesa de Polanco todos piden digestivo menos él. Ella gira el tallo de la copa armando el viaje, sin "
+    "imaginar la pregunta que él trae en la cabeza desde que llegó al restaurante. Ya decidió pedirle matrimonio "
+    "este fin de año; solo le falta el anillo.\n\nSolitario Delia es parte de nuestra selección de vitrina. Si estás "
+    "a punto de dar ese paso, escríbenos VITRINA por DM o WhatsApp para consultar disponibilidad y tiempos, o "
+    "agendar una cita privada para diseñar el anillo."
+)
+
+
 @pytest.mark.parametrize("day", [DEC, MAR])
 def test_narrative_captions_are_flagged_in_any_month(services, day):
     lint = SeasonalLinter(Linter(services.knowledge().copy), day)
     for field, text in (("post.caption", REAL_DEC18_CAPTION), ("post.caption_short", REAL_DEC18_SHORT),
+                        ("post.caption", REAL_DEC19_CAPTION),
                         ("post.caption", "INT. RESTAURANTE — NOCHE\nÉl pide la cuenta.\nCita privada.")):
         assert "caption narrativo" in {v.rule for v in lint.lint_text(field, text)}, text
     selling = ("Ella no va a recordar el restaurante. Va a recordar que lo pensaste.\n"

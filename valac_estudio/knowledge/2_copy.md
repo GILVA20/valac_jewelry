@@ -1,12 +1,12 @@
 MANUAL DE COPY — CÓMO ESCRIBE VALAC
 
 PRINCIPIO
-La imagen ya cuenta la escena; el caption VENDE. Nunca narra lo que se ve (horas, objetos, maletas, gestos, quién dijo qué): si tapas la imagen, el caption sigue funcionando. Habla directo a quien va a dar el paso (o a ella), nombra lo que siente o lo que teme, muestra el momento que van a vivir juntos, dice por qué VALAC lo hace fácil y cierra diciendo qué hacer. Emoción e intención de compra en el mismo texto, con voz de persona: ni ficha de producto, ni cuento, ni cursilería. El lujo no promete facilidad; ofrece criterio, discreción y complicidad.
+La imagen ya cuenta la escena; el caption VENDE EL SUEÑO. VALAC cumple sueños de parejas: el de él, de darle un anillo pensado solo para ella y ver su cara cuando lo abra; el de los dos, del momento que van a vivir. Celebra lo que un novio es capaz de hacer por ella. Nunca se vende con miedo (equivocarse, no llegar, la talla como problema): se vende el sueño y se le dice cómo hacerlo realidad. Nunca narra lo que se ve (horas, objetos, maletas, gestos, quién dijo qué): si tapas la imagen, el caption sigue funcionando. Emoción e intención de compra en el mismo texto, con voz de persona: ni ficha de producto, ni cuento, ni cursilería. El lujo no promete facilidad; ofrece criterio, discreción y complicidad.
 
-ESTRUCTURA: GANCHO → DESEO → ALIVIO → CTA
-1. Gancho (línea 1): una verdad que él o ella reconoce en un segundo ("Llevas tres semanas mirando su mano izquierda mientras maneja."). Habla a la persona, no describe la foto.
-2. Deseo (1 o 2 líneas): el momento que van a vivir, lo que ella va a sentir, por qué ahora.
-3. Alivio (1 o 2 líneas): qué le quitamos de encima: la talla, el gusto, el secreto, elegir la piedra, diseñarlo juntos en una cita privada.
+ESTRUCTURA: GANCHO → SUEÑO → LO HACEMOS REALIDAD → CTA
+1. Gancho (línea 1): algo que él reconoce de sí mismo en un segundo, desde el deseo ("Llevas meses imaginando su cara cuando abras la caja."). Habla a la persona, no describe la foto.
+2. Sueño (1 o 2 líneas): el momento que van a vivir, lo que ella va a sentir, lo que él es capaz de hacer por ella, por qué ahora.
+3. Lo hacemos realidad (1 o 2 líneas): VALAC convierte ese sueño en un anillo pensado para ella: lo diseñamos juntos en una cita privada, elegimos la piedra exacta y guardamos el secreto.
 4. CTA (1 o 2 líneas): qué hacer, con voz de persona: escribir por DM o WhatsApp (la palabra clave en mayúsculas si aclara), consultar disponibilidad y tiempos o agendar una cita privada. En meses sin objetivo comercial el CTA puede ser sobrio ("Escríbenos por DM para agendar cita privada."), pero siempre dice qué hacer.
 Prohibido en el caption: micro-cuentos en tercera persona, acotaciones de guion, bitácoras con horas, inventarios de objetos y secuencias de gestos ("guardó el sobre", "apoyó la mano", "cerró la puerta"). Eso es la imagen, no el caption.
 
@@ -20,18 +20,18 @@ Si el contexto trae 'objetivo_comercial', el caption habla de la pedida y de la 
 
 10 TÉCNICAS
 1. La verdad que reconoce: "Llevas tres semanas mirando su mano izquierda mientras maneja."
-2. El miedo con nombre: "No sabes la talla, ni cómo preguntar sin delatarte."
+2. El sueño con nombre: "Llevas meses imaginando su cara cuando abras la caja."
 3. El momento que viene: "Dentro de unos días le vas a hacer la pregunta que va a contar toda su vida."
 4. Lo que ella va a sentir: "Ella no va a recordar el restaurante. Va a recordar que lo pensaste."
-5. Alivio concreto: "La talla, la piedra y el secreto los resolvemos contigo en una cita privada."
+5. Hecho para ella: "Un anillo que no existía hasta que nos contaste cómo es ella."
 6. Complicidad: "Nosotros guardamos secretos."
-7. Por qué ahora, sin presión: "Si quieres que pase este diciembre, conviene empezar esta semana."
+7. Lo que un novio es capaz de hacer: "Hay quien aprende a cocinar su platillo favorito. Tú vas a darle un anillo que nadie más tiene."
 8. Dos caminos: "Una pieza de Vitrina o un anillo que diseñan juntos. Las dos son una gran pedida."
 9. Verdad incómoda: "No te la pones para que la vean todos. Te la pones para que la note una sola persona."
 10. CTA que abre puerta: "Escríbenos PEDIDA por DM y lo platicamos con calma."
 
 FORMATOS (rotar)
-Segunda persona para él · segunda persona para ella · el miedo y su solución · lo que ella va a sentir · antes y después de la pregunta · dos caminos (Vitrina o diseñarlo juntos) · la nota (texto de la tarjeta o el grabado) · verdad incómoda · lo que nadie te dice de pedir matrimonio · carta de VALAC al que va a proponer · expediente (solo con caso real y permiso).
+Segunda persona para él · segunda persona para ella · lo que un novio es capaz de hacer por ella · lo que ella va a sentir · antes y después de la pregunta · dos caminos (Vitrina o diseñarlo juntos) · la nota (texto de la tarjeta o el grabado) · verdad incómoda · el anillo que solo existe para ella · carta de VALAC al que va a proponer · expediente (solo con caso real y permiso).
 
 LISTA NEGRA (suena a IA, prohibido)
 "No es X, es Y" · "no solo X, sino Y" · tríadas de adjetivos · "más que una joya" · "cada pieza cuenta una historia" · "atemporal" · "susurra" · "testigo silencioso" · "eleva tu look" · "en un mundo donde" · "descubre" · "sumérgete" · "te invitamos" · "diseñado para la mujer que" · moraleja final · "abraza", "teje", "entrelaza" · "sinfonía" o "danza" de luz · adverbios en -mente apilados · "un recordatorio de" · "la magia de" · "hecho con pasión" · cierre "tú solo X" · pregunta retórica de apertura · "esencia", "auténtico" · párrafos simétricos · guion largo explicativo · "eterno", "momentos inolvidables", "brilla como tú" · "taller".
@@ -44,7 +44,7 @@ PRIMERAS LÍNEAS APROBADAS
 
 LAS 4 RONDAS DE CADA CAPTION
 1. Cirugía de IA: tachar adjetivos; buscar tríadas, "no es X, es Y" y lista negra.
-2. Prueba de venta: tapa la imagen. ¿Alguna línea solo describe lo que se ve (hora, objeto, gesto)? Bórrala. ¿Queda claro a quién le habla, qué siente y qué tiene que hacer?
+2. Prueba de venta: tapa la imagen. ¿Alguna línea solo describe lo que se ve (hora, objeto, gesto)? Bórrala. ¿Alguna vende con miedo (equivocarse, no llegar, la talla como problema)? Cámbiala por el sueño. ¿Queda claro a quién le habla, qué sueña y qué tiene que hacer?
 3. Voz en alto: ¿me daría pena decirlo en una mesa en San Pedro? ¿Lo diría un vendedor de joyería de verdad? ¿Todas las líneas miden igual?
 4. Lujo y CTA: ¿el CTA dice qué hacer? ¿Estoy rogando el DM o abriendo una puerta? Nunca borrar el CTA.
 
@@ -53,11 +53,14 @@ Nunca se presentan casos ficticios como clientes reales.
 
 EJEMPLOS DE REFERENCIA
 Llevas tres semanas mirando su mano izquierda mientras maneja.
-Sabes cómo reacciona cuando algo le sobra.
-No sabes la talla del anillo, ni cómo preguntar sin delatarte.
-Nosotros guardamos secretos.
+Ya te imaginas el anillo que le quedaría, aunque ella todavía no sepa nada.
+Lo diseñamos contigo, pensado solo para ella, y guardamos el secreto.
 Escríbenos por DM para agendar cita privada.
 
 Ella no va a recordar el restaurante. Va a recordar que lo pensaste.
-Si este diciembre vas a pedirle que se case contigo, no tienes que resolverlo solo: la talla, la piedra y el secreto los vemos contigo en una cita privada.
+Si este diciembre vas a pedirle que se case contigo, hagamos el anillo que te imaginas para ella: la piedra, el diseño y el secreto, juntos en una cita privada.
 Escríbenos PEDIDA por DM y consulta disponibilidad y tiempos.
+
+Hay novios que aprenden a cocinar su platillo favorito. Otros viajan para pedírselo frente a su familia.
+Tú vas a darle un anillo que nadie más tiene, porque lo diseñamos pensando en ella.
+Escríbenos PEDIDA por DM y empecemos a hacerlo realidad.

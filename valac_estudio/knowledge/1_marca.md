@@ -10,7 +10,7 @@ QUÉ ES VALAC
 
 CLIENTE
 - Ella: mujer urbana NSE A/B, 30 a 52 años, entorno minimalista contemporáneo (travertino, concreto pulido, luz natural cálida, madera).
-- Él: el que va a proponer o regalar. Necesita certeza, discreción y no equivocarse. Sus tres miedos: la talla, equivocarse de gusto, no llegar a tiempo. Le quitan el miedo: la cita privada guiada, el certificado como confianza (no como dato técnico), el ajuste de talla.
+- Él: el que va a proponer o regalar. Lo mueve un sueño: darle un anillo pensado solo para ella y ver su cara cuando lo abra; por ese momento es capaz de mucho. Le da confianza: la cita privada guiada, el certificado como confianza (no como dato técnico), el ajuste de talla. En el copy se vende el sueño, nunca el miedo.
 - Mercados: Monterrey y San Pedro Garza García (principal), Querétaro, CDMX.
 
 REGLAS DE MARCA (NO NEGOCIABLES)

@@ -74,7 +74,8 @@ def caption_rules(objective: dict[str, Any] | None) -> str:
             "viene, el instante que van a vivir juntos), elige el más convincente para la fecha y pásalo por las 4 "
             "rondas. El caption ganador, en post.caption: (1) habla de la pedida y de la pareja y hace sentir algo; "
             "NO narra la imagen (nada de horas, objetos, gestos ni micro-cuento: la escena ya está en la foto), "
-            "sigue GANCHO → DESEO → ALIVIO → CTA; (2) cierra con un CTA "
+            "sigue GANCHO → SUEÑO → LO HACEMOS REALIDAD → CTA y vende el sueño (darle un anillo pensado solo para "
+            "ella, lo que un novio es capaz de hacer por ella), nunca el miedo; (2) cierra con un CTA "
             "explícito y natural de 1 o 2 líneas que diga qué hacer (escribir por DM o WhatsApp, consultar "
             "disponibilidad y tiempos, o agendar cita privada); la palabra clave puede ir en mayúsculas si aclara; "
             "(3) no promete disponibilidad, entrega, fechas ni stock; (4) suena a una persona, sin presión artificial. "
@@ -89,7 +90,8 @@ def caption_rules(objective: dict[str, Any] | None) -> str:
     return (
         "CAPTION: aplica el Manual de copy (2_copy): escribe 3 captions en 3 formatos, elige el que más vende (debe "
         "ser el winner.caption_format), pásalo por las 4 rondas y entrega solo el ganador en post.caption más una "
-        "versión corta. GANCHO → DESEO → ALIVIO → CTA: no narres la imagen (nada de horas, objetos, gestos ni "
+        "versión corta. GANCHO → SUEÑO → LO HACEMOS REALIDAD → CTA: vende el sueño, nunca el miedo; no narres la "
+        "imagen (nada de horas, objetos, gestos ni "
         "micro-cuento) y cierra diciendo qué hacer (DM, WhatsApp o cita privada). Cero exclamaciones, 0 o 1 "
         "emoji, nunca precio, descuento, promo, oferta, kilates, gramos ni materiales, cero lista negra.\n"
     )
@@ -173,8 +175,9 @@ def correction_user(fields: dict[str, str], violations: list[str], objective: di
     extra = f"\n{objective_block(objective)}\n" if objective else ""
     return (
         "Estos textos al cliente violan reglas del Manual de copy y de marca. Reescribe SOLO estos campos "
-        "respetando el manual completo (misma intención y palabra clave; si la violación es 'caption narrativo', "
-        "reescribe el caption para vender: gancho, deseo, alivio y CTA, sin narrar la imagen) y elimina cada violación. "
+        "respetando el manual completo (misma intención y palabra clave; si la violación es 'caption narrativo' o "
+        "'vende con miedo', reescribe el caption para vender el sueño: gancho, sueño, cómo lo hacemos realidad y "
+        "CTA, sin narrar la imagen) y elimina cada violación. "
         "Devuelve todos los campos recibidos, con la misma ruta como clave.\n"
         f"{extra}"
         "Violaciones exactas:\n- " + "\n- ".join(violations) + "\n\n" + embed_context({"campos": fields, "objetivo_comercial": objective})
@@ -194,7 +197,8 @@ FREE_TEXT_TASKS: dict[str, str] = {
     "caption": (
         "Escribe un caption de Instagram para: {arg}\n"
         "Aplica el Manual de copy completo: 3 captions en 3 formatos, 4 rondas, y entrega SOLO el ganador. "
-        "No narres una escena: gancho, deseo, alivio y un CTA que diga qué hacer. Si abajo hay un objetivo "
+        "No narres una escena ni vendas con miedo: gancho, sueño, cómo lo hacemos realidad y un CTA que diga qué "
+        "hacer. Si abajo hay un objetivo "
         "comercial de la fecha, ese objetivo manda y el caption lleva su CTA."
     ),
     "dm": (
@@ -244,8 +248,11 @@ def review_user(winner: dict[str, Any], pkg: dict[str, Any], fields: dict[str, s
     videos = {b["slot"]: b.get("video_prompt_en") for b in pkg.get("briefs") or [] if b.get("video_prompt_en")}
     seller = (
         "Además revisa como VENDEDORA, no solo como editora, y responde 'checks' con true/false: "
-        "vende_no_narra (¿el caption y la versión corta venden con gancho, deseo, alivio y CTA, o narran la "
-        "imagen como un cuento: horas, objetos, gestos? Si narran, es false y los reescribes), "
+        "vende_no_narra (¿el caption y la versión corta venden el sueño con gancho, sueño, cómo lo hacemos "
+        "realidad y CTA, o narran la imagen como un cuento: horas, objetos, gestos? Si narran, es false y los "
+        "reescribes), "
+        "sueno_no_miedo (¿vende el sueño de darle un anillo pensado para ella y el momento que van a vivir, o "
+        "asusta con miedos: equivocarse, no llegar, la talla? Si asusta, es false), "
         "pedida_pareja (¿el caption habla de la pedida y de la pareja, o solo describe la escena?), "
         "cta_concreto (¿dice qué hacer: DM o WhatsApp, consultar disponibilidad y tiempos o agendar cita privada?"
         + ("" if objective and objective["cta_obligatorio"] else "; en esta fecha no aplica CTA: pon true si no lo hay")

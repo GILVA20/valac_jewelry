@@ -25,19 +25,23 @@ NO_PROMISES = (
     "No prometas disponibilidad, entrega, fechas, stock ni 'llega a tiempo': nada de eso está confirmado. "
     "Si hablas de tiempos, invita a CONSULTAR disponibilidad y tiempos."
 )
+NO_FEAR = (
+    "No vendas con miedo (equivocarse, no llegar, la talla como problema, el estrés): vende el sueño de darle un "
+    "anillo pensado para ella y el momento que van a vivir."
+)
 
 SEASONS: dict[str, dict[str, Any]] = {
     "diciembre": {
         "objetivo": "Impulsar la compra del anillo para una pedida de fin de año.",
         "cta_obligatorio": True,
         "enfoque": (
-            "La pareja y la emoción de la pedida: él a punto de dar el paso, ella sin saber lo que viene, el "
-            "momento que están por vivir juntos. Conecta el deseo de dar el paso con una acción concreta AHORA. "
-            "La escena visual acompaña; el caption no se limita a describirla."
+            "El sueño de la pedida: él a punto de darle un anillo pensado solo para ella, ella sin saber lo que "
+            "viene, el momento que van a vivir juntos y lo que un novio es capaz de hacer por ella. Conecta ese "
+            "sueño con una acción concreta AHORA. Se vende el sueño, nunca el miedo. El caption no narra la imagen."
         ),
         "cta": CHANNELS,
         "palabra_clave_sugerida": "PEDIDA",
-        "no_hacer": [NO_PROMISES, "No hables del 14 de febrero ni de San Valentín.",
+        "no_hacer": [NO_PROMISES, NO_FEAR, "No hables del 14 de febrero ni de San Valentín.",
                      "Sin presión artificial (no 'últimos días', no 'solo hoy')."],
     },
     "diciembre_pausa": {
@@ -52,12 +56,13 @@ SEASONS: dict[str, dict[str, Any]] = {
         "objetivo": "Ayudar a planear con anticipación la pedida del 14 de febrero.",
         "cta_obligatorio": True,
         "enfoque": (
-            "La pareja y la emoción de una pedida bien preparada: quien planea hoy llega con calma al 14 de "
-            "febrero. Comunica planeación y consulta de tiempos, nunca garantía de entrega."
+            "El sueño de una pedida pensada con tiempo: el 14 de febrero le va a dar un anillo diseñado solo para "
+            "ella. Comunica planeación y consulta de tiempos, nunca garantía de entrega. Se vende el sueño, nunca el "
+            "miedo."
         ),
         "cta": CHANNELS + " Menciona el 14 de febrero.",
         "palabra_clave_sugerida": "FEBRERO",
-        "no_hacer": [NO_PROMISES, "No hables de Navidad ni de fin de año como si fueran hoy.",
+        "no_hacer": [NO_PROMISES, NO_FEAR, "No hables de Navidad ni de fin de año como si fueran hoy.",
                      "Sin presión artificial (no 'se acaba el tiempo')."],
     },
 }
@@ -85,6 +90,8 @@ SCRIPT_HEADER = re.compile(r"\b(INT|EXT)\.\s")
 CLOCK = re.compile(r"\b\d{1,2}:\d{2}\b|\bfaltaban\s+\w+\s+minutos\b", re.IGNORECASE)
 PRETERITE = re.compile(r"\b\w{2,}ó\b", re.IGNORECASE)
 NARRATIVE_VERBS = 3
+FEAR = re.compile(r"\bmiedo|\btem(e|es|er|ia|iendo)\b|equivoc\w*|\bno\s+llegar\w*|\bpreocup\w*|\bangusti\w*"
+                  r"|\bestres\w*|\bapuro\b|por\s+perdid\w+|\bno\s+alcanz\w+")
 
 
 def narrative_reason(text: str) -> str | None:
@@ -130,7 +137,12 @@ def check_text(objective: dict[str, Any] | None, field: str, text: str) -> list[
         reason = narrative_reason(text)
         if reason:
             found.append(Violation(field, "caption narrativo",
-                                   f"narra la imagen ({reason}); vende: gancho, deseo, alivio y CTA"))
+                                   f"narra la imagen ({reason}); vende el sueño: gancho, sueño, cómo lo hacemos "
+                                   "realidad y CTA"))
+        fear = FEAR.search(fold(text))
+        if fear:
+            found.append(Violation(field, "vende con miedo",
+                                   f"'{fear.group(0)}': vende el sueño de darle un anillo pensado para ella"))
     if not objective:
         return found
     folded = fold(text)

@@ -170,6 +170,18 @@ def test_short_caption_needs_cta_in_season():
     assert {"sin CTA accionable", "sin foco en la pedida"} <= rules
 
 
+@pytest.mark.parametrize("day", [DEC, MAR])
+def test_fear_selling_is_flagged_and_the_dream_passes(day):
+    obj = objective_for(day)
+    for fear in ("Te da miedo equivocarte de anillo.", "Hasta ayer daba por perdido el 24.",
+                 "Si temes no llegar a tiempo con su anillo, escríbenos por DM.", "Sin estrés: pedida resuelta."):
+        assert "vende con miedo" in {v.rule for v in check_text(obj, "post.caption", fear)}, fear
+    dream = ("Hay novios que aprenden a cocinar su platillo favorito. Tú vas a darle un anillo que nadie más tiene, "
+             "porque lo diseñamos pensando en ella.\nEscríbenos PEDIDA por DM y empecemos a hacerlo realidad.")
+    assert not check_text(obj, "post.caption", dream)
+    assert not check_text(obj, "dm_reply", "Cuéntame qué te preocupa y lo vemos.")  # solo el caption
+
+
 def test_narrative_caption_goes_through_correction(services):
     class Narrator(FakeProvider):
         def generate_json(self, system, user, schema_hint):

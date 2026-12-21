@@ -78,6 +78,22 @@ def test_gemini_quota_error_after_three_attempts():
         provider.generate_text("s", "u")
 
 
+def test_gemini_retries_dropped_connection():
+    import httpx
+
+    dropped = httpx.RemoteProtocolError("peer closed connection without sending complete message body")
+    provider, calls, sleeps = _gemini([dropped, FakeAPIError(503), SimpleNamespace(text='{"ok": 1}')])
+    assert provider.generate_json("s", "u", "curation") == {"ok": 1}
+    assert len(calls) == 3 and sleeps == [4.0, 8.0]
+    provider, _, _ = _gemini([dropped] * 3)
+    with pytest.raises(LLMError, match="cortó la conexión 3 veces"):
+        provider.generate_text("s", "u")
+    provider, calls, _ = _gemini([FakeAPIError(400)])
+    with pytest.raises(FakeAPIError):  # un error de la petición no se reintenta
+        provider.generate_text("s", "u")
+    assert len(calls) == 1
+
+
 def test_gemini_invalid_json_retries_once():
     provider, calls, _ = _gemini([SimpleNamespace(text="no json"), SimpleNamespace(text=json.dumps({"a": 2}))])
     assert provider.generate_json("s", "u", "weekly") == {"a": 2}

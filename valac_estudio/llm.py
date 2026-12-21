@@ -141,14 +141,21 @@ class GeminiProvider(Provider):
                         f"Gemini sin saldo (402) en {kwargs.get('model')}: los créditos prepagados del proyecto se "
                         "agotaron. Recarga en Google AI Studio → https://ai.studio/projects (Billing)."
                     ) from exc
-                if not _is_quota_error(exc):
+                transient = _is_transient_error(exc)
+                if not transient and not _is_quota_error(exc):
                     raise
                 if attempt == 3:
+                    if transient:
+                        raise LLMError(
+                            f"Gemini cortó la conexión 3 veces en {kwargs.get('model')} "
+                            f"({type(exc).__name__}). Es un problema de Google; vuelve a intentar en unos minutos."
+                        ) from exc
                     raise QuotaError(
                         f"Gemini sin cuota (429/RESOURCE_EXHAUSTED) en {kwargs.get('model')} tras 3 intentos. "
                         "Revisa el consumo en Google AI Studio o espera a que se renueve la cuota."
                     ) from exc
-                log.warning("Gemini 429 en %s, reintento %s en %.0f s", kwargs.get("model"), attempt + 1, delay)
+                log.warning("Gemini %s en %s, reintento %s en %.0f s",
+                            type(exc).__name__ if transient else "429", kwargs.get("model"), attempt + 1, delay)
                 self.sleep(delay)
                 delay *= 2
         raise AssertionError("inalcanzable")
@@ -236,6 +243,14 @@ def _is_billing_error(exc: Exception) -> bool:
 def _is_quota_error(exc: Exception) -> bool:
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     return code == 429 or "RESOURCE_EXHAUSTED" in str(exc)
+
+
+def _is_transient_error(exc: Exception) -> bool:
+    """Conexión cortada, timeout o 5xx de Google: vale la pena reintentar la misma llamada."""
+    import httpx
+
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    return isinstance(exc, httpx.TransportError) or code in (500, 502, 503, 504)
 
 
 # ---------------------------------------------------------------- proveedor falso
